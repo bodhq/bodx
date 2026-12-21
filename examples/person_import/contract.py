@@ -1,4 +1,4 @@
-"""spolecna pravidla pro sestaveni profilu a jeho zarazeni do indexu"""
+"""pravidla pro ukazku importu osob"""
 
 import json
 from hashlib import sha256
@@ -7,25 +7,13 @@ from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from bodx.files import unique_keys
+
 TARGET = Path(__file__).with_name("target.json")
 VERSION = r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$"
 SLUG = r"[a-z][a-z0-9]*(-[a-z0-9]+)*"
 Version = Annotated[str, Field(pattern=VERSION, max_length=40)]
 Label = Annotated[str, Field(min_length=1, max_length=100, pattern=r"^[^\p{C}]+$")]
-
-
-def unique_keys(items: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in items:
-        if key in result:
-            raise ValueError("JSON obsahuje opakovaný klíč.")
-        result[key] = value
-    return result
-
-
-def encode(value: object) -> bytes:
-    text = json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2)
-    return (text + "\n").encode()
 
 
 class Profile(BaseModel):

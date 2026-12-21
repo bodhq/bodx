@@ -1,104 +1,75 @@
-# Vývojářský nástroj bodx
+# Vývoj komunitních modulů bodu
 
-Vývojářský nástroj `bodx` připraví ukázkový
-převod CSV osob do polí vestavěného profilu. Pracuje pouze se soubory.
-Školní instalace tyto ZIP archivy nenačítá. Příkazy nic nepublikují,
-nepřipojují se ke školnímu API a nemění oprávnění uživatelů.
+`bodx` založí manifest modulu, porovná ho s cílovou sestavou bodu a připraví
+metadata vydání pro registr. Stejným postupem lze popsat školní agendu,
+integraci i modul pro převod dat. Každý používá `module.json`.
 
-## První balíček
+Pravidla vlastnictví tabulek a oprávnění, jména modulů, závislosti a jejich
+pořadí kontroluje [bod-module-kit](https://github.com/bodhq/bod/tree/main/packages/module-kit).
+Konkrétní revizi určuje [pyproject.toml](pyproject.toml). Nástroj čte metadata
+bez importu kódu modulů. Instalaci školy spravuje příkaz `bod`.
 
-Použijte Python 3.12 a uv. Příkazy spouštějte z kořene tohoto repozitáře.
-Zdrojové soubory bodu nepotřebujete. Pracovní adresář `dist/bodx/osoby`
-musí být nový. Pro přiloženou ukázku použijeme licenci projektu.
+## První modul
+
+Použijte Python 3.12, Git a uv. Proměnnou `BOD` nastavte na cestu ke zdrojům
+bodu nebo k důvěryhodnému souboru `release.json` z konkrétního vydání.
+Adresář nového modulu musí být volný. Jeho název je zároveň identifikátorem.
 
 ```sh
 uv sync --locked
-uv run --locked bodx init demo/osoby dist/bodx/osoby --license LICENSE
-uv run --locked bodx check dist/bodx/osoby
-uv run --locked bodx preview dist/bodx/osoby
-uv run --locked bodx pack dist/bodx/osoby --out dist/bodx/balicky
-uv run --locked bodx index dist/bodx/balicky/*.zip --out dist/bodx/balicky/index.json
+export BOD=/cesta/k/bodu
+uv run --locked bodx init dist/library --title Knihovna --requires school --against "$BOD"
+uv run --locked bodx check dist/library --against "$BOD"
 ```
 
-`init` založí tři soubory. Žádné jiné soubory ani symbolické odkazy do
-adresáře profilu nepatří. Limit je 128 KiB pro každý soubor.
+Doplňte v `dist/library/module.json` skutečné tabulky, oprávnění, role,
+routery a případné vazby API. Strukturu kódu popisuje
+[návod pro autory modulů](https://github.com/bodhq/bod/blob/main/docs/content/development/modules.md).
+Samotné založení manifestu nevytvoří funkční agendu.
 
-| Soubor | Obsah |
-| --- | --- |
-| `profile.json` | Identita `vydavatel/název`, verze balíčku, revize mapování, verze zdrojového formátu, cílový profil a požadavky na školu. |
-| `sample.csv` | Hlavička a dvě [smyšlené osoby](src/bodx/example.json) se shodným jménem a odlišnými identifikátory. |
-| `LICENSE` | Text licence v UTF-8. Pro vlastní podklady musíte zvolit licenci, kterou máte právo použít. |
-
-## Vlastní názvy sloupců
-
-V `profile.json` změňte hodnoty v `columns` podle hlavičky zdrojového CSV.
-Klíčem je cílové pole. Při změně názvu sloupce upravte i hlavičku
-`sample.csv`. Ostatní řádky ponechte ve stejném pořadí a bez úprav.
-
-```json
-{
-  "external_id": "Kód",
-  "first_name": "Jméno",
-  "last_name": "Příjmení",
-  "role": "Role"
-}
-```
-
-Tomuto mapování odpovídá hlavička `Kód;Jméno;Příjmení;Role`. Příkaz
-`preview` vypíše výsledné záznamy jako JSON až po porovnání se vzorem.
-Do souborů ani názvů sloupců nevkládejte údaje skutečné školy.
-
-Pravidla pro tvar deklarace získáte příkazem `uv run --locked bodx schema`.
-Zdrojové názvy sloupců se nesmějí opakovat. `check` navíc ověří vzorový
-převod. Nástroj čte [pravidla importu](src/bodx/target.json) přibalená
-k této verzi. Výsledek platí pro uvedený kontrakt. Stav konkrétní školy
-nástroj nezjišťuje.
-
-## Archiv a místní index
-
-`pack` přidá k uvedeným souborům `expected.json` s výsledkem převodu.
-Cílový archiv nesmí existovat. Při změně mapování zvyšte jeho `revision`
-i verzi balíčku `version`. Verze balíčku má tři číselné části. Pole
-`source_version` popisuje verzi zdrojového exportu.
-
-`index` zkontroluje každý archiv v paměti, zopakuje převod a porovná archiv
-s novým sestavením. Zapíše název archivu, otisk SHA-256, popis profilu,
-název souboru s licencí a stav `unreviewed`. Jeden identifikátor smí mít
-více verzí. Každá dvojice identifikátoru a verze smí být v indexu jen jednou.
-
-Při dalším sestavení předejte všechny archivy včetně původních a dřívější
-index vytvořený pro stejný kontrakt. Tím zapnete kontrolu, že žádné dřívější
-vydání nechybí a nezměnilo se. Výsledek patří do nového souboru.
+Modul bez vlastní webové obrazovky založíte s `--no-web`. Pro více závislostí
+opakujte `--requires`. Další rozpracované moduly zahrňte přes `--with-module`.
 
 ```sh
-uv run --locked bodx index dist/bodx/balicky/*.zip \
-  --previous dist/bodx/balicky/index.json \
-  --out dist/bodx/balicky/index-2.json
+uv run --locked bodx init dist/book_sync --title "Převod výpůjček" \
+  --no-web --requires library --with-module dist/library --against "$BOD"
+uv run --locked bodx check dist/book_sync --with-module dist/library --against "$BOD"
 ```
 
-Index neprokazuje původ balíčku, souhlas školy ani právo šířit přiložené
-materiály. Kontrola licence ověřuje jen přítomnost neprázdného textu.
-Před předáním zkontrolujte také celý obsah deklarace, ukázky a licence.
+## Podklady pro registr
 
-## Údržba a sestavení
+Po sestavení a vydání artefaktu nastavte `ARTIFACT` na jeho plnou adresu
+OCI s otiskem `@sha256`. Uveďte skutečného vydavatele, verzi a licenci.
+Příkaz `pack` vytvoří nový soubor s metadaty. Obsah artefaktu nestahuje
+ani neověřuje. Verzi jádra přečte ze zadaného cíle.
 
-Soubor `src/bodx/target.json` vzniká v repozitáři bodu příkazem
-`python3 -m scripts.bodx.export ../extension-kit/src/bodx/target.json`.
-Při změně pravidel zkontrolujte rozdíl, podporu polí a ukázku. Přepínač
-`--expect-contract` před názvem příkazu porovná SHA-256 tohoto souboru
-s požadovaným otiskem. Registr navíc vyžaduje konkrétní verzi nástroje.
+```sh
+uv run --locked bodx schema
+uv run --locked bodx pack dist/library --against "$BOD" \
+  --publisher demo --version 0.1.0 --license MIT --artifact "$ARTIFACT" \
+  --out dist/library-release.json
+```
 
-Po synchronizaci prostředí spusťte z kořene tohoto repozitáře kontroly
-a sestavte instalační balíček pro Python.
+Předejte výstup do [registru](https://github.com/bodhq/registry). Schválení
+vydavatele, původu balíčku a přístupu školy se z metadat nedá odvodit.
+
+## Přechod z verze 0.1
+
+Příkazy `init`, `check`, `schema` a `pack` ve verzi 0.2 pracují s moduly.
+Původní `preview` a ukázkový převod CSV jsou v [samostatném příkladu](examples/person_import/README.md).
+Starý `index` nad ZIPy se pro vydávání modulů nepoužívá. Návrhy katalogu
+vytváří výhradně registr.
+
+## Kontroly a sestavení
 
 ```sh
 uv lock --check
-uvx ruff check src
-uvx ruff format --check src
-uvx mypy --python-executable .venv/bin/python src
+uvx ruff check src examples
+uvx ruff format --check src examples
+uvx mypy --python-executable .venv/bin/python src examples/person_import
 uv build --wheel
 ```
 
-Soubor `.whl` v `dist/` obsahuje příkaz `bodx`, pravidla i smyšlený
-vzor. K instalaci do připraveného prostředí použijte
-`uv pip install dist/*.whl`, pokud v adresáři máte právě jedno vydání.
+Wheel obsahuje příkaz `bodx` a rozhraní `Module`, `Release` a `Target`.
+Ukázka CSV zůstává ve zdrojích. Při změně revize sdíleného balíčku ověřte
+shodu s manifesty cílového vydání bodu.

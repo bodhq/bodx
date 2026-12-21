@@ -1,12 +1,15 @@
 [project]
 name = "bod-extension-kit"
-version = "0.1.0"
-description = "Vývojový nástroj pro datové profily bodu"
+version = "0.2.0"
+description = "Vývojové nástroje pro moduly bodu"
 requires-python = ">=3.12"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["pydantic>=2.13.4,<3"]
+dependencies = [
+  "bod-module-kit @ git+https://github.com/bodhq/bod.git@1fe4277fc1ebcb805bf5f1c658092b605952a287#subdirectory=packages/module-kit",
+  "pydantic>=2.13.4,<3",
+]
 
 [project.scripts]
 bodx = "bodx.__main__:main"

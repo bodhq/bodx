@@ -5,7 +5,9 @@ from io import BytesIO
 from pathlib import Path
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
-from .contract import Contract, Profile, encode
+from bodx.files import encode, read, write
+
+from .contract import Contract, Profile
 from .sample import Rows, generate, preview
 
 PROFILE = "profile.json"
@@ -14,23 +16,6 @@ LICENSE = "LICENSE"
 EXPECTED = "expected.json"
 INPUTS = (PROFILE, SAMPLE, LICENSE)
 MAX_FILE = 128 * 1024
-MAX_BUNDLE = 4 * MAX_FILE + 4096
-
-
-def read(path: Path, limit: int = MAX_FILE) -> bytes:
-    if path.is_symlink() or not path.is_file():
-        raise ValueError(f"Očekávám běžný soubor {path}.")
-    with path.open("rb") as stream:
-        data = stream.read(limit + 1)
-    if len(data) > limit:
-        raise ValueError(f"Soubor {path} překročil limit {limit} bajtů.")
-    return data
-
-
-def write(path: Path, content: bytes) -> None:
-    # pri kolizi nikdy neprepiseme uz vytvorene vydani
-    with path.open("xb") as stream:
-        stream.write(content)
 
 
 @dataclass
@@ -64,7 +49,7 @@ class Bundle:
             contract,
             {
                 PROFILE: encode(profile.model_dump()),
-                LICENSE: read(license_file),
+                LICENSE: read(license_file, MAX_FILE),
                 SAMPLE: generate(contract, profile),
             },
         )
@@ -79,7 +64,9 @@ class Bundle:
             raise ValueError("Zadejte adresář profilu.")
         if {path.name for path in folder.iterdir()} != set(INPUTS):
             raise ValueError(f"Adresář musí obsahovat jen {', '.join(INPUTS)}.")
-        return cls.validate(contract, {name: read(folder / name) for name in INPUTS})
+        return cls.validate(
+            contract, {name: read(folder / name, MAX_FILE) for name in INPUTS}
+        )
 
     def archive(self) -> bytes:
         stream = BytesIO()
