@@ -1,6 +1,6 @@
 [project]
 name = "bod-extension-kit"
-version = "0.2.0"
+version = "0.3.0"
 description = "Vývojové nástroje pro moduly bodu"
 requires-python = ">=3.12"
 readme = "README.md"
@@ -20,6 +20,8 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-name = "bodx"
+source-exclude = ["**/.DS_Store"]
+wheel-exclude = ["**/.DS_Store"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]

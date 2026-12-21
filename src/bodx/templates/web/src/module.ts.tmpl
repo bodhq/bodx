@@ -1,0 +1,20 @@
+import { i18n, type ModuleDefinition } from "@bod/core";
+import { Puzzle } from "lucide-react";
+
+import "./i18n";
+import { WorkspaceLoadingView } from "./workspace/views/WorkspaceLoadingView";
+
+export const definition: ModuleDefinition = {
+  id: "$id",
+  loading: WorkspaceLoadingView,
+  navigation: {
+    get title() {
+      return i18n.t("$id:title");
+    },
+    href: "/app/$id",
+    icon: Puzzle,
+  },
+  resources: [],
+  workflows: [],
+  canAccess: (can) => can("$id.read"),
+};

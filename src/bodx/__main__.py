@@ -1,13 +1,16 @@
 """prikazy vyvojare komunitniho modulu"""
 
 import argparse
+import subprocess
 import sys
 from pathlib import Path
 
 from pydantic import ValidationError
 
+from .build import build, check_project
 from .files import encode, load, write
 from .modules import Module, Release, Target
+from .scaffold import create
 
 
 def arguments() -> argparse.Namespace:
@@ -17,8 +20,9 @@ def arguments() -> argparse.Namespace:
     commands = parser.add_subparsers(dest="command", required=True, title="Příkazy")
     commands.add_parser("schema", help="Vypsat schéma metadat vydání")
     for name, description in (
-        ("init", "Založit modul s manifestem"),
+        ("init", "Založit zdrojové soubory modulu"),
         ("check", "Ověřit modul v cílové sestavě"),
+        ("build", "Sestavit vlastní důvěryhodné zdroje, spouští sestavovací kód"),
         ("pack", "Připravit metadata hotového vydání pro registr"),
     ):
         command = commands.add_parser(name, help=description)
@@ -39,6 +43,9 @@ def arguments() -> argparse.Namespace:
             help="Další modul v cílové sestavě",
         )
         if name == "init":
+            command.add_argument("--title-en", metavar="NÁZEV")
+            command.add_argument("--version", default="0.1.0", metavar="VERZE")
+            command.add_argument("--license-file", type=Path, metavar="SOUBOR")
             command.add_argument("--title", required=True, metavar="NÁZEV")
             command.add_argument(
                 "--requires", action="append", default=[], metavar="ID"
@@ -51,7 +58,9 @@ def arguments() -> argparse.Namespace:
             command.add_argument("--version", required=True, metavar="VERZE")
             command.add_argument("--artifact", required=True, metavar="OCI")
             command.add_argument("--license", required=True, metavar="LICENCE")
-            command.add_argument("--out", type=Path, required=True, metavar="SOUBOR")
+        if name in {"build", "pack"}:
+            output = "SOUBOR" if name == "pack" else "ADRESÁŘ"
+            command.add_argument("--out", type=Path, required=True, metavar=output)
     return parser.parse_args()
 
 
@@ -78,7 +87,9 @@ def run(args: argparse.Namespace) -> None:
                 "requires": args.requires,
                 "routers": [],
                 "tables": [],
-                "permissions": {},
+                "permissions": {}
+                if args.no_web
+                else {f"{folder.name}.read": "Zobrazit agendu"},
                 "roles": {},
                 "web": {"enabled": not args.no_web},
             }
@@ -87,14 +98,23 @@ def run(args: argparse.Namespace) -> None:
         manifest = from_folder(folder)
     others = [from_folder(item) for item in args.with_module]
     order = target.check([*others, manifest])
+    for directory, other in zip(args.with_module, others, strict=True):
+        check_project(directory, other, target)
     if args.command == "init":
-        data = encode(manifest.document())
-        folder.mkdir(parents=True)
-        write(folder / "module.json", data)
-        print(f"Manifest je v adresáři {folder}.")
+        create(folder, manifest, target, args.version, args.title_en, args.license_file)
+        print(f"Modul je v adresáři {folder}.")
+        return
+    version = check_project(folder, manifest, target)
+    if args.command == "build":
+        if version is None:
+            raise ValueError("Sestavení vyžaduje zdrojové soubory modulu.")
+        build(folder, manifest, args.against, args.out)
+        print(f"Výsledek sestavení je v adresáři {args.out}.")
     elif args.command == "check":
         print(f"Jádro {target.version}. Pořadí modulů: {', '.join(order)}.")
     else:
+        if version is not None and args.version != version:
+            raise ValueError("Verze vydání neodpovídá zdrojům.")
         release = Release(
             format=1,
             publisher=args.publisher,
@@ -111,6 +131,8 @@ def run(args: argparse.Namespace) -> None:
 def main() -> int:
     try:
         run(arguments())
+    except subprocess.CalledProcessError:
+        print("Sestavení modulu selhalo.", file=sys.stderr)
     except FileExistsError as error:
         print(f"Cíl {error.filename} už existuje.", file=sys.stderr)
     except ValidationError as error:

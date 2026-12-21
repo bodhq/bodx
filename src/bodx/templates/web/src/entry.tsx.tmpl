@@ -1,0 +1,15 @@
+import { type FrontendModule, modulePage } from "@bod/core";
+
+import { definition } from "./module";
+import "./styles.css";
+
+export default {
+  ...definition,
+  extensionVersion: 1,
+  pages: [
+    modulePage(
+      definition,
+      async () => (await import("./workspace/views/WorkspaceView")).WorkspaceView,
+    ),
+  ],
+} satisfies FrontendModule;

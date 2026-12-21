@@ -1,0 +1,20 @@
+# Modul `$id`
+
+Manifest je v `module.json`. Adresář `api` obsahuje registraci modulu a předpis
+sestavení balíčku pro Python. Přítomnost webové části určuje `web.enabled`.
+Deklarace oprávnění sama uživateli přístup nepřidělí.
+
+## Vývoj
+
+Použijte bodx 0.3 a nastavte proměnnou `BOD` na cestu k připravené pracovní
+kopii bodu. Před sestavením doplňte do kořene vlastní soubor `LICENSE`.
+Při závislosti na jiných komunitních modulech doplňte `--with-module`
+s cestou ke každému z nich. Výstupní adresář musí být nový.
+
+```sh
+bodx check . --against "$$BOD"
+bodx build . --against "$$BOD" --out dist/$version
+```
+
+Před distribucí doplňte účel, požadovaná oprávnění, podporované verze,
+návod k použití, kontakt správce a omezení. Používejte pouze smyšlená data.

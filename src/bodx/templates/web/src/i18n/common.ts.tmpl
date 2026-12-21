@@ -1,0 +1,11 @@
+import type { MessageShape } from "@bod/core";
+
+export const cs = {
+  title: $title,
+  empty: "Zatím tu nejsou žádné záznamy.",
+} as const;
+
+export const en = {
+  title: $english_title,
+  empty: "No records yet.",
+} satisfies MessageShape<typeof cs>;

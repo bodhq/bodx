@@ -1,0 +1,13 @@
+import { mergeMessages, registerTranslations } from "@bod/core";
+
+import * as common from "./common";
+
+const messages = mergeMessages(common);
+
+declare module "@bod/core" {
+  interface TranslationCatalogs {
+    $id: typeof messages.cs;
+  }
+}
+
+registerTranslations("$id", messages);
