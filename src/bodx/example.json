@@ -1,0 +1,14 @@
+[
+  {
+    "external_id": "demo-001",
+    "first_name": "Žofie",
+    "last_name": "Ukázková",
+    "role": "student"
+  },
+  {
+    "external_id": "demo-002",
+    "first_name": "Žofie",
+    "last_name": "Ukázková",
+    "role": "teacher"
+  }
+]

@@ -1,0 +1,50 @@
+{
+  "contract_version": 1,
+  "core_version": "0.2.1",
+  "delimiter": "semicolon",
+  "fields": {
+    "external_id": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    },
+    "first_name": {
+      "maxLength": 150,
+      "minLength": 1,
+      "type": "string"
+    },
+    "last_name": {
+      "maxLength": 150,
+      "minLength": 1,
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "student",
+        "teacher",
+        "parent",
+        "employee",
+        "contact"
+      ],
+      "type": "string"
+    }
+  },
+  "format": 1,
+  "target": {
+    "columns": [
+      "external_id",
+      "first_name",
+      "last_name",
+      "role"
+    ],
+    "dependencies": [
+      "school"
+    ],
+    "id": "school-person-csv",
+    "permissions": [
+      "school.manage",
+      "people.manage"
+    ],
+    "revision": 1
+  }
+}

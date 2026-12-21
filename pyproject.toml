@@ -1,0 +1,26 @@
+[project]
+name = "bod-extension-kit"
+version = "0.1.0"
+description = "Vývojový nástroj pro datové profily bodu"
+requires-python = ">=3.12"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["pydantic>=2.13.4,<3"]
+
+[project.scripts]
+bodx = "bodx.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.11.0,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "bodx"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
