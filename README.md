@@ -89,13 +89,37 @@ Původní `preview` a ukázkový převod CSV jsou v [samostatném příkladu](ex
 Starý `index` nad ZIPy se pro vydávání modulů nepoužívá. Návrhy katalogu
 vytváří výhradně registr.
 
+## Distribuce pro autory
+
+Každý úspěšný běh GitHub Actions uloží jako artefakt `bodx-<commit>`
+wheel, zdrojový archiv, `release.schema.json` a kontrolní součty `SHA256SUMS`.
+Značka vydání musí odpovídat verzi v `pyproject.toml`, například `v0.3.0`.
+Artefakt běhu je pracovní výstup s omezenou dobou uložení. Veřejné vydání ani
+publikace na PyPI se nespouštějí. Pro distribuci vybírejte konkrétní prověřený
+commit na hlavní větvi nebo schválenou značku.
+
+Po rozbalení do prázdného adresáře ověřte zdroj stažení a kontrolní součty.
+Součty z téhož archivu samy nedokládají původ. Při instalaci potřebuje uv
+přístup k závislostem včetně připnuté revize sdíleného balíčku bodu.
+
+```sh
+shasum -a 256 -c SHA256SUMS
+uv tool install ./bod_extension_kit-*.whl
+bodx --help
+```
+
+Místní distribuci připravíte v systému Linux nebo macOS příkazem
+`uv run --locked python scripts/distribute.py --out dist/release`.
+Cílový adresář musí být nový. Skript porovná obsah wheelu se šablonami,
+nainstaluje jej do dočasného prostředí a z této instalace vyexportuje schéma.
+
 ## Kontroly a sestavení
 
 ```sh
 uv lock --check
-uvx ruff check src examples
-uvx ruff format --check src examples
-uvx mypy --python-executable .venv/bin/python src examples/person_import
+uvx ruff check src scripts examples
+uvx ruff format --check src scripts examples
+uvx mypy --python-executable .venv/bin/python src scripts examples/person_import
 uv build --wheel
 ```
 

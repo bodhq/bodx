@@ -21,7 +21,15 @@ jobs:
           python-version: "3.12"
       - run: uv sync --locked
       - run: uv pip check
-      - run: uvx ruff@0.15.18 check src examples
-      - run: uvx ruff@0.15.18 format --check src examples
-      - run: uvx mypy@2.1.0 --python-executable .venv/bin/python src examples/person_import
-      - run: uv build --wheel
+      - run: uvx ruff@0.15.18 check src scripts examples
+      - run: uvx ruff@0.15.18 format --check src scripts examples
+      - run: uvx mypy@2.1.0 --python-executable .venv/bin/python src scripts examples/person_import
+      - name: Build and verify distribution
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: uv run --locked python scripts/distribute.py --out dist/release --tag "$TAG"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bodx-${{ github.sha }}
+          path: dist/release/
+          if-no-files-found: error
