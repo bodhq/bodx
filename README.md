@@ -69,6 +69,12 @@ složku modulů bodu a nic neinstaluje do školy.
 
 Po sestavení a vydání artefaktu nastavte `ARTIFACT` na jeho plnou adresu
 OCI s otiskem `@sha256`. Uveďte skutečného vydavatele, verzi a licenci.
+V manifestu nebo indexu OCI uveďte anotace `org.opencontainers.image.source`
+(HTTPS adresa repozitáře), `org.opencontainers.image.description` (veřejný
+popis do 280 znaků), `org.opencontainers.image.version` a
+`org.opencontainers.image.licenses`. Poslední dvě hodnoty musí souhlasit
+s údaji vydání předávanými registru.
+
 Příkaz `pack` vytvoří nový soubor s metadaty. Obsah artefaktu nestahuje
 ani neověřuje. Verzi jádra přečte ze zadaného cíle.
 
@@ -110,7 +116,7 @@ bodx --help
 
 Místní distribuci připravíte v systému Linux nebo macOS příkazem
 `uv run --locked python scripts/distribute.py --out dist/release`.
-Cílový adresář musí být nový. Skript porovná obsah wheelu se šablonami,
+Cílový adresář musí být nový. Skript porovná šablony ve wheelu i zdrojovém archivu se zdroji,
 nainstaluje jej do dočasného prostředí a z této instalace vyexportuje schéma.
 
 ## Kontroly a sestavení

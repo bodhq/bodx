@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import os
 import subprocess
+import tarfile
 import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,6 +21,36 @@ def run(*args: str | Path, environment: Path | None = None) -> None:
     subprocess.run(args, cwd=ROOT, env=env, check=True)
 
 
+def verify_templates(package: Path, wheel: Path, source: Path) -> None:
+    # obsah vydani musi odpovidat zdrojum vcetne skrytych souboru sablon
+    templates = {
+        path.relative_to(package).as_posix(): path.read_bytes()
+        for path in (package / "bodx/templates").rglob("*.tmpl")
+    }
+    with ZipFile(wheel) as archive:
+        files = [item for item in archive.infolist() if item.filename.endswith(".tmpl")]
+        if (
+            not templates
+            or len(files) != len(templates)
+            or {item.filename: archive.read(item) for item in files} != templates
+        ):
+            raise ValueError("Šablony ve wheelu neodpovídají zdrojům.")
+    with tarfile.open(source) as bundle:
+        prefix = source.name.removesuffix(".tar.gz") + "/src/"
+        remaining = templates.copy()
+        for member in bundle:
+            if not member.name.endswith(".tmpl"):
+                continue
+            if not member.name.startswith(prefix):
+                raise ValueError("Šablona leží mimo zdrojový balíček.")
+            key = member.name.removeprefix(prefix)
+            stream = bundle.extractfile(member) if member.isfile() else None
+            if stream is None or stream.read() != remaining.pop(key, None):
+                raise ValueError("Šablona ve zdrojovém archivu neodpovídá zdrojům.")
+        if remaining:
+            raise ValueError("Ve zdrojovém archivu chybí šablony.")
+
+
 def distribute(out: Path, tag: str | None) -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     version = project["version"]
@@ -32,15 +63,7 @@ def distribute(out: Path, tag: str | None) -> None:
     source = out / f"{name}-{version}.tar.gz"
     schema = out / "release.schema.json"
 
-    # porovname obsah skutecneho wheelu s uplnou sadou sablon
-    package = ROOT / "src"
-    with ZipFile(wheel) as archive:
-        templates = {
-            p.relative_to(package).as_posix()
-            for p in (package / "bodx/templates").rglob("*.tmpl")
-        }
-        if not templates or not templates.issubset(archive.namelist()):
-            raise ValueError("V distribučním balíčku chybí šablony.")
+    verify_templates(ROOT / "src", wheel, source)
     with TemporaryDirectory(prefix="bodx-wheel-") as directory:
         venv = Path(directory) / "venv"
         python = venv / "bin/python"
