@@ -98,7 +98,9 @@ vytváří výhradně registr.
 ## Distribuce pro autory
 
 Každý úspěšný běh GitHub Actions uloží jako artefakt `bodx-<commit>`
-wheel, zdrojový archiv, `release.schema.json` a kontrolní součty `SHA256SUMS`.
+wheel, zdrojový archiv, `release.schema.json`, `uv.lock` a kontrolní součty
+`SHA256SUMS`. Zámek slouží správci registru k porovnání verze nástroje
+a revize validátoru. Samotná instalace wheelu tento zámek nepoužívá.
 Značka vydání musí odpovídat verzi v `pyproject.toml`, například `v0.3.0`.
 Artefakt běhu je pracovní výstup s omezenou dobou uložení. Veřejné vydání ani
 publikace na PyPI se nespouštějí. Pro distribuci vybírejte konkrétní prověřený
