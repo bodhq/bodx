@@ -31,6 +31,8 @@ def distribute(out: Path, tag: str | None) -> None:
     wheel = out / f"{name}-{version}-py3-none-any.whl"
     source = out / f"{name}-{version}.tar.gz"
     schema = out / "release.schema.json"
+    lock = out / "uv.lock"
+    lock.write_bytes((ROOT / "uv.lock").read_bytes())
 
     # porovname obsah skutecneho wheelu s uplnou sadou sablon
     package = ROOT / "src"
@@ -52,7 +54,7 @@ def distribute(out: Path, tag: str | None) -> None:
                 [venv / "bin/bodx", "schema"], cwd=directory, stdout=stream, check=True
             )
     with (out / "SHA256SUMS").open("x", encoding="utf-8") as file:
-        for path in (wheel, source, schema):
+        for path in (wheel, source, schema, lock):
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             print(f"{digest}  {path.name}", file=file)
 
