@@ -96,7 +96,9 @@ def payload(folder: Path, module: Module, version: str, match: str | None) -> by
     return stream.getvalue()
 
 
-def wheel_payload(module: Module, version: str, wheel: bytes) -> bytes:
+def wheel_payload(
+    module: Module, version: str, wheel: bytes, request: bytes | None = None
+) -> bytes:
     if not 0 < len(wheel) <= MAX_SOURCE:
         raise ValueError("Balíček pro kontrolu musí mít nejvýše 8 MiB.")
     # archiv autora zustava nepruhledny az do spusteni v kontejneru
@@ -106,6 +108,8 @@ def wheel_payload(module: Module, version: str, wheel: bytes) -> bytes:
         archive.writestr(
             "options.json", encode({"version": version, "registration_only": True})
         )
+        if request is not None:
+            archive.writestr("request.json", request)
         archive.writestr("module.whl", wheel)
         add_tools(archive, ("bod-module-kit",))
     return stream.getvalue()

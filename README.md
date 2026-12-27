@@ -330,3 +330,25 @@ webových aktiv a běžící služba nejsou součástí tohoto kroku.
 ## Licence a spolupráce
 
 Bod vzniká jako maturitní projekt. Během jeho zpracování nepřijímáme externí příspěvky do nástroje. Vlastní moduly můžete vyvíjet odděleně. Podrobnosti najdete v [pravidlech projektu](CONTRIBUTING.md) a [licenci MIT](LICENSE). Do veřejných hlášení nevkládejte údaje školy, přístupové údaje ani neveřejné balíčky.
+
+## Jednorázová úloha modulu
+
+Volitelný vstup `bod_<id>.job_v1.run(request)` přijme objekt JSON a vrátí
+objekt JSON. Manifest musí deklarovat oprávnění `<id>.jobs.run`. Je to údaj
+pro schvalování, nikoli automatické přidělení práv uživateli. Správce vybírá
+konkrétní modul, verzi a vstup mimo běžící školní aplikaci. Používejte jen
+nezbytná data. Pro vývoj postačí syntetický příklad.
+
+```python
+def run(request):
+    return {"count": len(request["rows"])}
+```
+
+Po kontrole podepsaného vydání může školní nástroj zavolat
+`bodx.sandbox.run_job(release, wheel, request)`. Vrácené bajty jsou
+nedůvěryhodný JSON. Nevkládejte je do HTML, příkazů ani automatických zápisů.
+Oba směry mají limit 256 KiB v serializaci bodx. Při chybě nedostane hostitel
+výpisy autora. Každý běh používá nový kontejner bez sítě, trvalých svazků,
+hesel, klienta školní databáze nebo API bodu. K dispozici je standardní
+knihovna Pythonu, registrace modulu a jeho vlastní wheel. Provoz na sdíleném
+jádře Dockeru vyžaduje důvěryhodného správce a aktualizovaný izolovaný stroj.

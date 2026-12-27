@@ -1,11 +1,14 @@
 """spusteni s pevnym obrazem bez site, svazku a povereni skoly."""
 
+import json
 import os
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from .files import MAX_DOCUMENT, encode, unique_keys
 from .modules import Module, Release
 from .sandbox_input import payload, wheel_payload
 
@@ -31,11 +34,20 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as archive:
     archive.extractall()
 command=("import sys;sys.path.insert(0,'/work/tools');"
          "from bodx.sandbox_worker import main;main()")
+job=Path("request.json").is_file()
 result=subprocess.run([sys.executable,"-I","-B","-c",command],timeout=75,
     env={"HOME":"/work","TMPDIR":"/work","PATH":"/usr/local/bin:/usr/bin:/bin"},
     stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-sys.exit(0 if result.returncode==0 else 1)
-"""
+if result.returncode:
+    sys.exit(1)
+if job:
+    import stat
+    fd=os.open("response.json",os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        sys.exit(1)
+    with os.fdopen(fd,"rb") as stream:
+        sys.stdout.buffer.write(stream.read(MAX_RESPONSE))
+""".replace("MAX_RESPONSE", str(MAX_DOCUMENT + 1))
 
 
 def local_docker() -> list[str]:
@@ -143,17 +155,34 @@ def probe_release(release: Release, wheel: bytes) -> None:
     execute(check_runtime(), wheel_payload(release.manifest, release.version, wheel))
 
 
-def execute(docker: list[str], data: bytes) -> None:
+def run_job(release: Release, wheel: bytes, request: dict[str, object]) -> bytes:
+    if f"{release.identifier}.jobs.run" not in release.manifest.permissions:
+        raise ValueError("Modul nedeklaruje podporu úloh.")
+    data = wheel_payload(release.manifest, release.version, wheel, encode(request))
+    return execute(check_runtime(), data, collect=True)
+
+
+def bounded_read(fd: int) -> bytes:
+    with os.fdopen(fd, "rb") as stream:
+        return stream.read(MAX_DOCUMENT + 1)
+
+
+def execute(docker: list[str], data: bytes, *, collect: bool = False) -> bytes:
     with TemporaryDirectory(prefix="bodx-run-") as work:
         cid = Path(work) / "container"
         try:
-            result = subprocess.run(
-                command(cid, docker),
-                input=data,
-                timeout=TIMEOUT,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                reader, writer = os.pipe()
+                with os.fdopen(writer, "wb") as stream:
+                    response = pool.submit(bounded_read, reader)
+                    result = subprocess.run(
+                        command(cid, docker),
+                        input=data,
+                        timeout=TIMEOUT,
+                        stdout=stream if collect else subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                raw = response.result()
         except (KeyboardInterrupt, subprocess.TimeoutExpired):
             try:
                 cleanup(cid, docker)
@@ -170,3 +199,14 @@ def execute(docker: list[str], data: bytes) -> None:
             )
         if result.returncode:
             raise ValueError("Izolované sestavení, registrace nebo testy selhaly.")
+        if not collect:
+            return b""
+        try:
+            if len(raw) > MAX_DOCUMENT:
+                raise ValueError
+            value = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_keys)
+            if not isinstance(value, dict):
+                raise ValueError
+            return encode(value)
+        except (ValueError, RecursionError, OverflowError):
+            raise ValueError("Neplatná odpověď izolované úlohy.") from None

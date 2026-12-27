@@ -228,3 +228,48 @@ class Runtime(unittest.TestCase):
         self.cli("test", "--match", "missing", success=False)
         test.write_text(test.read_text() + '        self.fail("fixture failure")\n')
         self.cli("test", success=False)
+
+    @unittest.skipUnless(os.environ.get("BODX_TEST_DOCKER") == "1", "Docker")
+    def test_isolated_job(self):
+        from bodx import Release
+        from bodx.sandbox import run_job
+
+        manifest = self.folder / "module.json"
+        data = json.loads(manifest.read_bytes())
+        data["permissions"]["library.jobs.run"] = "Spustit místní úlohu"
+        manifest.write_text(json.dumps(data))
+        (self.folder / "api/bod_library/job_v1.py").write_text("""
+import os
+def run(request):
+    print("never forward this log")
+    if request.get("bad"):
+        return ["invalid"]
+    return dict(uid=os.getuid(),count=len(request["rows"]),
+                secret=os.getenv("BOD_TEST_SENTINEL"))
+""")
+        out = self.folder.parent / "built"
+        self.cli("build", "--out", out)
+        (wheel,) = out.glob("*.whl")
+        release = Release.model_validate(
+            {
+                "format": 1,
+                "publisher": "demo",
+                "version": wheel.name.split("-")[1],
+                "license": "MIT",
+                "core_version": "0.2.1",
+                "artifact": "example.org/demo/library@sha256:" + "a" * 64,
+                "manifest": data,
+            }
+        )
+        from unittest.mock import patch
+
+        self.enterContext(patch.dict(os.environ, BOD_TEST_SENTINEL="synthetic"))
+        self.assertEqual(
+            json.loads(run_job(release, wheel.read_bytes(), {"rows": [1, 2]})),
+            {"uid": 65534, "count": 2, "secret": None},
+        )
+        with self.assertRaises(ValueError):
+            run_job(release, wheel.read_bytes(), {"bad": True})
+        release.manifest.permissions.clear()
+        with self.assertRaises(ValueError):
+            run_job(release, wheel.read_bytes(), {})
