@@ -60,7 +60,14 @@ def sources(folder: Path, module: Module, version: str) -> dict[str, bytes]:
         raise ValueError("Chybí obsah licence.")
     total = sum(map(len, data.values()))
     count = 0
-    pending = [folder / "tests", folder / "api" / f"bod_{module.id}"]
+    package = folder / "api" / f"bod_{module.id}"
+    resources = config.get("tool", {}).get("bodx", {}).get("test-data", [])
+    if not isinstance(resources, list) or not all(
+        isinstance(item, str) and item.endswith(".json") for item in resources
+    ):
+        raise ValueError("Testovací podklady musí být seznam cest k JSON.")
+    remaining = set(resources)
+    pending = [folder / "tests", package]
     while pending:
         parent = pending.pop()
         if parent.is_symlink() or not parent.is_dir():
@@ -75,12 +82,21 @@ def sources(folder: Path, module: Module, version: str) -> dict[str, bytes]:
                 continue
             if path.is_dir():
                 pending.append(path)
-            elif path.suffix == ".py":
+            else:
+                if path.suffix != ".py":
+                    if not path.is_relative_to(package):
+                        continue
+                    relative = path.relative_to(package).as_posix()
+                    if relative not in remaining:
+                        continue
+                    remaining.remove(relative)
                 content = source_file(path)
                 total += len(content)
                 if total > MAX_SOURCE:
                     raise ValueError("Zdrojové soubory překročily 8 MiB.")
                 data[path.relative_to(folder).as_posix()] = content
+    if remaining:
+        raise ValueError("Chybí deklarovaný JSON v balíčku modulu.")
     return data
 
 
