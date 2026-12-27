@@ -42,7 +42,23 @@ def main() -> None:
             options["version"],
             "--registration-only",
         ]
+        request = root / "request.json"
+        if not request.exists():
+            run()
+            return
+
+        from importlib import import_module
+
+        from .files import encode, load, write
+
+        name = load(folder / "module.json")["id"]
+        data = load(request)
         run()
+        handler = import_module(f"bod_{name}.job_v1").run
+        value = handler(data)
+        if not isinstance(value, dict):
+            raise ValueError("Úloha musí vrátit objekt.")
+        write(root / "response.json", encode(value))
         return
     from hatchling.build import build_wheel
 
