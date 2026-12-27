@@ -25,6 +25,17 @@ pořadí kontroluje [bod-module-kit](https://github.com/bodhq/bod/tree/main/pack
 Konkrétní revizi určuje [pyproject.toml](pyproject.toml). Příkaz `check` čte metadata
 bez importu kódu modulů. Instalaci školy spravuje příkaz `bod`.
 
+## Z vývojového prostředí bodu
+
+V kořeni bodu vyberte důvěryhodný klon přes `git config --local bod.bodxProject ../bodx`.
+Pak lze použít `pnpm bodx check ../library`, `pnpm bodx doctor ../library` nebo
+`pnpm bodx dev ../library`. Cesty upravte podle místního rozložení. Nástroj používá
+vlastní prostředí uv. Náhled spouštějte pouze pro důvěryhodný kód.
+
+Příkazy s cílovou sestavou přijímají cestu v proměnné `BODX_AGAINST`.
+Při spuštění z bodu ji nastaví vývojový příkaz na kořen IS. Výslovný argument
+`--against` má vždy přednost. Bez obou vstupů vyžaduje CLI zadání cíle.
+
 ## První modul
 
 Pracujte z kořene klonu [bodhq/bodx](https://github.com/bodhq/bodx). Příkaz i import se jmenují `bodx`. Python distribuci najdete pod původním názvem `bod-extension-kit`.

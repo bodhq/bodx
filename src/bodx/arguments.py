@@ -1,6 +1,7 @@
 """argumenty bodx sdilene prikazy pro autory modulu"""
 
 import argparse
+import os
 from importlib.metadata import version
 from pathlib import Path
 
@@ -29,6 +30,7 @@ def arguments() -> argparse.Namespace:
     sign.add_argument("--manifest", type=Path, required=True)
     sign.add_argument("--key", type=Path, required=True)
     sign.add_argument("--out", type=Path, required=True)
+    target = os.environ.get("BODX_AGAINST") or None
     for name, description in (
         ("dev", "Otevřít web důvěryhodného modulu s fiktivními účty"),
         ("verify", "Sestavit vlastní zdroje a otestovat výsledný balíček"),
@@ -45,9 +47,10 @@ def arguments() -> argparse.Namespace:
         command.add_argument(
             "--against",
             type=Path,
-            required=True,
+            default=target,
+            required=target is None,
             metavar="BOD",
-            help="Kořen bodu nebo jeho release.json",
+            help="Kořen bodu nebo release.json, výchozí cíl určuje BODX_AGAINST",
         )
         command.add_argument(
             "--with-module",
