@@ -7,12 +7,12 @@ import subprocess
 import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from zipfile import ZipFile
 
 from pydantic import TypeAdapter
 
 from .files import encode, load, read, write
 from .modules import Module, Target, Version
+from .wheel import validate_wheel
 
 WEB_ENTRIES = ("entry.tsx", "module.ts", "public.ts", "styles.css", "i18n/index.ts")
 
@@ -57,12 +57,17 @@ def check_project(folder: Path, module: Module, target: Target) -> str | None:
     return version
 
 
+def missing_web_tools(root: Path) -> list[str]:
+    tools = root / "apps/web/node_modules/.bin"
+    return [name for name in ("vite", "tsc") if not (tools / name).is_file()]
+
+
 def build_web(root: Path, source: Path, stage: Path, module: Module, out: Path) -> None:
     # konfiguraci vite prebirame z vybrane verze bodu bez uprav jeho workspace
     host = root / "apps/web"
     core = root / "packages/core-web"
     tools = host / "node_modules/.bin"
-    if not all((tools / name).is_file() for name in ("vite", "tsc")):
+    if missing_web_tools(root):
         raise ValueError("Pro web použijte připravenou pracovní kopii bodu.")
     app = stage / "apps/web"
     shutil.copytree(host / "config", app / "config")
@@ -130,14 +135,23 @@ def build(folder: Path, module: Module, source: Path, destination: Path) -> None
         write(out / "LICENSE", license_text)
         if module.web.enabled:
             build_web(source.resolve(), folder, stage, module, out)
-        subprocess.run(
-            ["uv", "build", "--wheel", "--out-dir", out, folder / "api"], check=True
-        )
-        wheels = list(out.glob("*.whl"))
-        if len(wheels) != 1:
-            raise ValueError("Chybí jednoznačný balíček pro Python.")
-        with ZipFile(wheels[0]) as wheel:
-            data = wheel.read(f"bod_{module.id}/module.json")
-            if Module.model_validate_json(data).document() != module.document():
-                raise ValueError("Manifest v balíčku neodpovídá zdrojům.")
+        build_wheel(folder, module, out)
         shutil.copytree(out, destination, ignore=shutil.ignore_patterns(".gitignore"))
+
+
+def build_wheel(
+    folder: Path, module: Module, out: Path, *, env: dict[str, str] | None = None
+) -> Path:
+    subprocess.run(
+        ["uv", "build", "--wheel", "--out-dir", out, folder / "api"],
+        check=True,
+        env=env,
+    )
+    wheels = list(out.glob("*.whl"))
+    if len(wheels) != 1:
+        raise ValueError("Chybí jednoznačný balíček pro Python.")
+    version = tomllib.loads(read(folder / "api/pyproject.toml").decode())["project"][
+        "version"
+    ]
+    validate_wheel(wheels[0], module.document(), version)
+    return wheels[0]

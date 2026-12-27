@@ -1,0 +1,12 @@
+import { ModuleLayout, useTranslation } from "@bod/core";
+import type { ReactNode } from "react";
+
+// spolecne zahlavi zustava na stejnem miste i pri cekani na kod pohledu
+export function WorkspaceFrame({ children }: { children: ReactNode }) {
+  const { t } = useTranslation("$id");
+  return (
+    <ModuleLayout title={t("title")} showTitle>
+      {children}
+    </ModuleLayout>
+  );
+}

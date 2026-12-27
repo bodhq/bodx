@@ -4,7 +4,7 @@ Tato ukázka zpracovává pouze dvě [smyšlené osoby](example.json).
 Archiv ZIP obsahuje mapování, vstup, očekávaný výsledek a licenci.
 Do registru modulů ani do školní instalace se tento ZIP nepředává.
 
-Z kořene `extension-kit` po `uv sync --locked` spusťte následující příkazy.
+Z kořene `bodx` po `uv sync --locked` spusťte následující příkazy.
 
 ```sh
 uv run --locked python -m examples.person_import init demo/osoby dist/osoby --license LICENSE

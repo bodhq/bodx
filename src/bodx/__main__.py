@@ -7,61 +7,17 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from .arguments import arguments
 from .build import build, check_project
+from .diagnostics import describe, missing
 from .files import encode, load, write
 from .modules import Module, Release, Target
+from .preview import preview
+from .sandbox import isolated
 from .scaffold import create
-
-
-def arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        prog="bodx", description="Příprava a kontrola komunitních modulů bodu."
-    )
-    commands = parser.add_subparsers(dest="command", required=True, title="Příkazy")
-    commands.add_parser("schema", help="Vypsat schéma metadat vydání")
-    for name, description in (
-        ("init", "Založit zdrojové soubory modulu"),
-        ("check", "Ověřit modul v cílové sestavě"),
-        ("build", "Sestavit vlastní důvěryhodné zdroje, spouští sestavovací kód"),
-        ("pack", "Připravit metadata hotového vydání pro registr"),
-    ):
-        command = commands.add_parser(name, help=description)
-        command.add_argument("folder", type=Path, metavar="ADRESÁŘ")
-        command.add_argument(
-            "--against",
-            type=Path,
-            required=True,
-            metavar="BOD",
-            help="Kořen bodu nebo jeho release.json",
-        )
-        command.add_argument(
-            "--with-module",
-            type=Path,
-            action="append",
-            default=[],
-            metavar="ADRESÁŘ",
-            help="Další modul v cílové sestavě",
-        )
-        if name == "init":
-            command.add_argument("--title-en", metavar="NÁZEV")
-            command.add_argument("--version", default="0.1.0", metavar="VERZE")
-            command.add_argument("--license-file", type=Path, metavar="SOUBOR")
-            command.add_argument("--title", required=True, metavar="NÁZEV")
-            command.add_argument(
-                "--requires", action="append", default=[], metavar="ID"
-            )
-            command.add_argument(
-                "--no-web", action="store_true", help="Bez webové části"
-            )
-        if name == "pack":
-            command.add_argument("--publisher", required=True, metavar="VYDAVATEL")
-            command.add_argument("--version", required=True, metavar="VERZE")
-            command.add_argument("--artifact", required=True, metavar="OCI")
-            command.add_argument("--license", required=True, metavar="LICENCE")
-        if name in {"build", "pack"}:
-            output = "SOUBOR" if name == "pack" else "ADRESÁŘ"
-            command.add_argument("--out", type=Path, required=True, metavar=output)
-    return parser.parse_args()
+from .scenarios import scenario
+from .signing import sign
+from .testing import run_tests, verify
 
 
 def from_folder(folder: Path) -> Module:
@@ -72,10 +28,18 @@ def from_folder(folder: Path) -> Module:
 
 
 def run(args: argparse.Namespace) -> None:
+    if args.command == "seed":
+        write(args.out, encode(scenario()))
+        print(f"Fiktivní školy jsou v souboru {args.out}.")
+        return
     if args.command == "schema":
         sys.stdout.buffer.write(encode(Release.model_json_schema()))
         return
 
+    if args.command == "sign":
+        sign(args.release, args.manifest, args.key, args.out)
+        print(f"Podpis vydání je v souboru {args.out}.")
+        return
     target = Target.read(args.against)
     folder: Path = args.folder
     if args.command == "init":
@@ -105,7 +69,39 @@ def run(args: argparse.Namespace) -> None:
         print(f"Modul je v adresáři {folder}.")
         return
     version = check_project(folder, manifest, target)
-    if args.command == "build":
+    if args.command in {"dev", "verify"}:
+        if version is None:
+            raise ValueError("Vyberte zdrojový projekt.")
+        if args.command == "dev":
+            preview(folder, manifest, args.against, args.port)
+        elif not args.local:
+            if manifest.web.enabled:
+                raise ValueError(
+                    "Web vyžaduje místní sestavení. "
+                    "Pouze pro vlastní zdroje zvolte verify --local. "
+                    "Python lze ověřit přes test."
+                )
+            isolated(folder, manifest, version, None)
+        else:
+            verify(folder, manifest, version, args.against)
+            print(f"Modul {manifest.id} {version} ověřen pro jádro {target.version}.")
+    elif args.command == "inspect":
+        sys.stdout.buffer.write(encode(describe(manifest, target, version, order)))
+    elif args.command == "doctor":
+        issues = missing(folder, manifest, args.against)
+        if issues:
+            raise ValueError("\n".join(issues))
+        print(f"Jádro {target.version}. Nástroje a obraz pro testy jsou dostupné.")
+    elif args.command == "test":
+        if version is None:
+            raise ValueError("Testy vyžadují zdrojový projekt.")
+        if args.local:
+            run_tests(folder, manifest, version, args.debug, args.match)
+        elif args.debug:
+            raise ValueError("Ladění vyžaduje --local a důvěryhodné zdroje.")
+        else:
+            isolated(folder, manifest, version, args.match)
+    elif args.command == "build":
         if version is None:
             raise ValueError("Sestavení vyžaduje zdrojové soubory modulu.")
         build(folder, manifest, args.against, args.out)
@@ -132,7 +128,7 @@ def main() -> int:
     try:
         run(arguments())
     except subprocess.CalledProcessError:
-        print("Sestavení modulu selhalo.", file=sys.stderr)
+        print("Sestavení nebo kontrola modulu selhala.", file=sys.stderr)
     except FileExistsError as error:
         print(f"Cíl {error.filename} už existuje.", file=sys.stderr)
     except ValidationError as error:

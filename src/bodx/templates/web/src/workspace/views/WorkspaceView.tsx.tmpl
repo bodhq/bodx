@@ -1,10 +1,12 @@
-import { EmptyState, ModuleLayout, useTranslation } from "@bod/core";
+import { EmptyState, useTranslation } from "@bod/core";
+
+import { WorkspaceFrame } from "../components/WorkspaceFrame";
 
 export function WorkspaceView() {
   const { t } = useTranslation("$id");
   return (
-    <ModuleLayout title={t("title")} showTitle>
+    <WorkspaceFrame>
       <EmptyState title={t("empty")} />
-    </ModuleLayout>
+    </WorkspaceFrame>
   );
 }
