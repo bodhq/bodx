@@ -116,6 +116,12 @@ Výchozí simulace obsluhuje GET /api/v1/auth/me. Do volitelného souboru `previ
 }
 ```
 
+Pro simulaci vytvoření záznamu přidejte do `post` stejnou cestu jako v `get`.
+Každá položka pole podle škol obsahuje `reply` pro odpověď HTTP 201 a `next`
+pro další GET stejné cesty. Například `{"reply":{"id":1},"next":[{"id":1}]}`.
+Náhled neukládá tělo požadavku. Změna se zahodí při novém načtení scénáře.
+Simulace neověřuje validaci ani oprávnění skutečného serveru.
+
 Doplňková práva musejí patřit deklarovaným závislostem. Použijí se jen v simulaci po výběru všech oprávnění. Volání bez odpovídající ukázky vrací ve standardním režimu 404. Lze zkusit zpoždění, načítání, 403 a 503. Náhled nepřipojuje školní API a neověřuje serverová práva.
 
 `verify --local` spustí kontrolu kontraktu a sestavení do dočasného adresáře.

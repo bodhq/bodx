@@ -26,6 +26,9 @@ let revision = 0;
 
 export function activate(options: Options, record: (value: string) => void) {
   const current = ++revision;
+  const overrides = new Map<string, unknown>();
+  const writes: Record<string, { reply: unknown; next: unknown }[]> =
+    fixtures.post;
   const { school, account, rights, mode, locale } = options;
   const permissions =
     rights === "granted"
@@ -53,43 +56,43 @@ export function activate(options: Options, record: (value: string) => void) {
     const known = url.pathname === endpoint && request.method === "GET";
     const key = url.pathname + url.search;
     const routes: Record<string, unknown[]> = fixtures.get;
-    const simulated =
+    const read =
       request.method === "GET" &&
       Object.hasOwn(routes, key) &&
       school < routes[key]!.length;
-    const status =
-      mode === "denied"
-        ? 403
-        : mode === "error"
-          ? 503
-          : known
-            ? 200
-            : simulated
-              ? rights === "granted"
-                ? 200
-                : 403
-              : 404;
+    const write =
+      request.method === "POST" && Object.hasOwn(writes, key)
+        ? writes[key]![school]
+        : undefined;
+    let status = 404;
+    if (mode === "denied") status = 403;
+    else if (mode === "error") status = 503;
+    else if (known) status = 200;
+    else if (read || write)
+      status = rights !== "granted" ? 403 : write ? 201 : 200;
     if (mode === "slow")
       await new Promise((resolve) => setTimeout(resolve, 1000));
     request.signal.throwIfAborted();
     if (current !== revision) throw new DOMException("Aborted", "AbortError");
+    // telo pozadavku nepotrebujeme, zmena zustane jen v aktivnim scenari
+    if (status === 201 && write) overrides.set(key, write.next);
     record(
       [
         request.method,
-        known ? endpoint : simulated ? url.pathname : "/api/…",
+        known ? endpoint : read || write ? url.pathname : "/api/…",
         status,
       ].join(" "),
     );
-    return Response.json(
-      status === 200
-        ? known
-          ? user
-          : routes[key]![school]
-        : { detail: "Simulation" },
-      {
-        status,
-      },
-    );
+    if (status >= 400)
+      return Response.json({ detail: "Simulation" }, { status });
+    const result = known
+      ? user
+      : write
+        ? write.reply
+        : overrides.has(key)
+          ? overrides.get(key)
+          : routes[key]![school];
+    return Response.json(result, { status });
   };
   return user;
 }

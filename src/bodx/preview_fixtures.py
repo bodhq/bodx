@@ -13,7 +13,7 @@ def fixtures(folder: Path, module: Module, root: Path) -> dict[str, Any]:
     if preview.is_symlink() or source.is_symlink():
         raise ValueError("Ukázková data nesmějí být symbolický odkaz.")
     if not source.exists():
-        return {"permissions": [], "get": {}}
+        return {"permissions": [], "get": {}, "post": {}}
     data = load(source)
     grants = data.get("permissions", [])
     routes = data.get("get")
@@ -37,4 +37,20 @@ def fixtures(folder: Path, module: Module, root: Path) -> dict[str, Any]:
             raise ValueError(
                 "Uveďte cestu GET vlastního modulu a pole odpovědí podle škol."
             )
-    return {"permissions": grants, "get": routes}
+    writes = data.get("post", {})
+    if not isinstance(writes, dict):
+        raise ValueError("Očekávám přehled odpovědí POST.")
+    for key, entries in writes.items():
+        if (
+            key not in routes
+            or not isinstance(entries, list)
+            or len(entries) > len(routes[key])
+            or any(
+                not isinstance(item, dict) or set(item) != {"reply", "next"}
+                for item in entries
+            )
+        ):
+            raise ValueError(
+                "POST vyžaduje odpovídající GET, reply a next pro danou školu."
+            )
+    return {"permissions": grants, "get": routes, "post": writes}

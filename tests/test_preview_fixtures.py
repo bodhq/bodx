@@ -37,6 +37,19 @@ class PreviewData(unittest.TestCase):
             fixtures(self.root, self.module, self.root)["get"], data["get"]
         )
 
+    def test_post_changes_only_a_declared_school_reply(self):
+        key = "/api/v1/library/books"
+        item = {"reply": {"id": 1}, "next": [{"id": 1}]}
+        data = {"format": 1, "get": {key: [[]]}, "post": {key: [item]}}
+        self.source.write_text(json.dumps(data))
+        self.assertEqual(
+            fixtures(self.root, self.module, self.root)["post"], data["post"]
+        )
+        for invalid in ({key: [item, item]}, {"/api/v1/auth/me": [item]}, {key: [{}]}):
+            self.source.write_text(json.dumps({**data, "post": invalid}))
+            with self.assertRaises(ValueError):
+                fixtures(self.root, self.module, self.root)
+
     def test_reject_foreign_routes_and_unowned_rights(self):
         for config in (
             {"permissions": ["users.manage"]},
