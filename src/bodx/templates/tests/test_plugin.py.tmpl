@@ -1,0 +1,12 @@
+"""kontrola verejneho vstupu sestaveneho modulu."""
+
+import unittest
+
+from bod_$id import plugin
+
+
+class Registration(unittest.TestCase):
+    def test_identity(self):
+        registered = plugin()
+        self.assertEqual(registered.manifest["id"], "$id")
+        self.assertEqual(registered.namespace, "bod_$id")

@@ -1,5 +1,9 @@
 # Modul `$id`
 
+Pracovní verze `$version` pro bod. Před sdílením popište, komu modul slouží, jaká data potřebuje a kdo je smí číst nebo měnit.
+
+## Obsah modulu
+
 Manifest je v `module.json`. Adresář `api` obsahuje registraci modulu a předpis
 sestavení balíčku pro Python. Přítomnost webové části určuje `web.enabled`.
 Deklarace oprávnění sama uživateli přístup nepřidělí.
@@ -13,8 +17,33 @@ s cestou ke každému z nich. Výstupní adresář musí být nový.
 
 ```sh
 bodx check . --against "$$BOD"
+bodx inspect . --against "$$BOD"
+bodx doctor . --against "$$BOD"
+bodx test . --against "$$BOD"
+```
+
+Následující příkazy spouštějí zdrojový kód s vašimi právy. Používejte je jen u prověřeného projektu.
+
+```sh
+bodx verify --local . --against "$$BOD"
 bodx build . --against "$$BOD" --out dist/$version
 ```
 
-Před distribucí doplňte účel, požadovaná oprávnění, podporované verze,
+## Náhled a ladění
+
+Pokud má modul web, otevřete vývojový náhled příkazem
+`bodx dev . --against "$$BOD"`. Vyberte fiktivní školu, účet a práva.
+Při testování je scénář dostupný v souboru z proměnné `BODX_SCENARIO`.
+
+Vlastní testy Pythonu přidejte do `tests/test_*.py`. Pro ladění použijte
+`bodx test . --against "$$BOD" --local --debug`. V pdb pokračujte příkazem `c`.
+Výchozí test vyžaduje místní Docker a obraz uvedený v návodu bodx.
+V kontejneru získáte dočasné databáze přes `BODX_DATABASES`.
+Přepínač --local, dev a build spouštějí kód přímo s vašimi právy.
+Používejte je pouze pro důvěryhodné zdroje.
+Test registrace nepokrývá běh školy ani webové rozhraní.
+
+## Před vydáním
+
+Doplňte účel, požadovaná oprávnění, podporované verze,
 návod k použití, kontakt správce a omezení. Používejte pouze smyšlená data.

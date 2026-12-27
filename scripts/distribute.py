@@ -27,8 +27,23 @@ def verify_templates(package: Path, wheel: Path, source: Path) -> None:
         path.relative_to(package).as_posix(): path.read_bytes()
         for path in (package / "bodx/templates").rglob("*.tmpl")
     }
+    preview = package / "bodx/preview_web"
+    if not (preview / "main.tsx").is_file():
+        raise ValueError("Chybí vstup vývojového náhledu.")
+    templates.update(
+        {
+            path.relative_to(package).as_posix(): path.read_bytes()
+            for path in preview.iterdir()
+            if path.is_file() and not path.name.startswith(".")
+        }
+    )
     with ZipFile(wheel) as archive:
-        files = [item for item in archive.infolist() if item.filename.endswith(".tmpl")]
+        files = [
+            item
+            for item in archive.infolist()
+            if item.filename.endswith(".tmpl")
+            or (not item.is_dir() and item.filename.startswith("bodx/preview_web/"))
+        ]
         if (
             not templates
             or len(files) != len(templates)
@@ -39,7 +54,9 @@ def verify_templates(package: Path, wheel: Path, source: Path) -> None:
         prefix = source.name.removesuffix(".tar.gz") + "/src/"
         remaining = templates.copy()
         for member in bundle:
-            if not member.name.endswith(".tmpl"):
+            if not member.name.endswith(".tmpl") and not (
+                member.isfile() and member.name.startswith(prefix + "bodx/preview_web/")
+            ):
                 continue
             if not member.name.startswith(prefix):
                 raise ValueError("Šablona leží mimo zdrojový balíček.")

@@ -10,9 +10,21 @@ def arguments() -> argparse.Namespace:
     )
     commands = parser.add_subparsers(dest="command", required=True, title="Příkazy")
     commands.add_parser("schema", help="Vypsat schéma metadat vydání")
+    seed = commands.add_parser("seed", help="Uložit dvě fiktivní školy do nového JSON")
+    seed.add_argument("--out", type=Path, required=True)
+    sign = commands.add_parser("sign", help="Podepsat ověřená metadata vydání")
+    sign.add_argument("release", type=Path)
+    sign.add_argument("--manifest", type=Path, required=True)
+    sign.add_argument("--key", type=Path, required=True)
+    sign.add_argument("--out", type=Path, required=True)
     for name, description in (
+        ("dev", "Otevřít web důvěryhodného modulu s fiktivními účty"),
+        ("verify", "Sestavit vlastní zdroje a otestovat výsledný balíček"),
         ("init", "Založit zdrojové soubory modulu"),
         ("check", "Ověřit modul v cílové sestavě"),
+        ("inspect", "Vypsat deklarace a pořadí modulů jako JSON"),
+        ("doctor", "Prověřit předpoklady sestavení a podpisu"),
+        ("test", "Spustit sestavení a testy vlastního důvěryhodného kódu"),
         ("build", "Sestavit vlastní důvěryhodné zdroje, spouští sestavovací kód"),
         ("pack", "Připravit metadata hotového vydání pro registr"),
     ):
@@ -33,6 +45,25 @@ def arguments() -> argparse.Namespace:
             metavar="ADRESÁŘ",
             help="Další modul v cílové sestavě",
         )
+        if name == "dev":
+            command.add_argument("--port", type=int, default=4175)
+        if name in {"test", "verify"}:
+            command.add_argument(
+                "--local",
+                action="store_true",
+                help="Spustit důvěryhodný kód přímo s právy autora bez izolace",
+            )
+        if name == "test":
+            command.add_argument(
+                "--debug",
+                action="store_true",
+                help="Zastavit v pdb před registrací modulu",
+            )
+            command.add_argument(
+                "--match",
+                metavar="VZOR",
+                help="Filtrovat jména testů pomocí vzoru, například *access*",
+            )
         if name == "init":
             command.add_argument("--title-en", metavar="NÁZEV")
             command.add_argument("--version", default="0.1.0", metavar="VERZE")

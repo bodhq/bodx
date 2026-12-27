@@ -1,0 +1,6 @@
+#root > .app-main {
+  height: 100dvh;
+  overflow: auto;
+  --page-padding: var(--bod-space-4);
+  --section-gap: var(--bod-space-4);
+}

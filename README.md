@@ -1,8 +1,24 @@
-# Vývoj komunitních modulů bodu
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/bodhq/bod/b95e8ec2ce0be80f9bc862e6016bcd688a0ffa55/docs/assets/banner-light.svg">
+  <img src="https://raw.githubusercontent.com/bodhq/bod/b95e8ec2ce0be80f9bc862e6016bcd688a0ffa55/docs/assets/banner.svg" alt="bod. Nová generace školních systémů." width="100%">
+</picture>
 
-`bodx` založí zdroje modulu, ověří je vůči cílové sestavě bodu a připraví
-metadata vydání pro registr. Stejným postupem lze popsat školní agendu,
-integraci i modul pro převod dat. Každý používá `module.json`.
+<h1 align="center">bodx</h1>
+
+<p align="center">Nástroj pro autory komunitních modulů bodu. Od první šablony po podepsaná metadata vydání.</p>
+
+<p align="center">
+  <a href="#první-modul">Začít</a> &nbsp;
+  <a href="#izolovaná-kontrola-pythonu">Izolace</a> &nbsp;
+  <a href="#diagnostika-a-testování">Ladění</a> &nbsp;
+  <a href="#podklady-pro-registr">Vydání</a>
+</p>
+
+| Co chcete zjistit | Příkaz | Co se spustí |
+| --- | --- | --- |
+| Odpovídá modul cílové škole? | `bodx check` | Kontrola metadat bez importu modulu |
+| Projde registrace a testy autora? | `bodx test` | Python v dočasném kontejneru bez sítě |
+| Jak vypadá web modulu? | `bodx dev` | Místní náhled důvěryhodného kódu s fiktivními daty |
 
 Pravidla vlastnictví tabulek a oprávnění, jména modulů, závislosti a jejich
 pořadí kontroluje [bod-module-kit](https://github.com/bodhq/bod/tree/main/packages/module-kit).
@@ -10,6 +26,8 @@ Konkrétní revizi určuje [pyproject.toml](pyproject.toml). Příkaz `check` č
 bez importu kódu modulů. Instalaci školy spravuje příkaz `bod`.
 
 ## První modul
+
+Pracujte z kořene klonu [bodhq/bodx](https://github.com/bodhq/bodx). Příkaz i import se jmenují `bodx`. Python distribuci najdete pod původním názvem `bod-extension-kit`.
 
 Použijte Python 3.12, Git a uv. Proměnnou `BOD` nastavte na cestu ke zdrojům
 bodu nebo k důvěryhodnému souboru `release.json` z konkrétního vydání.
@@ -40,6 +58,122 @@ uv run --locked bodx init dist/book_sync --title "Převod výpůjček" \
   --no-web --requires library --with-module dist/library --against "$BOD"
 uv run --locked bodx check dist/book_sync --with-module dist/library --against "$BOD"
 ```
+
+## Vývojový náhled a příprava vydání
+
+Z kořene kitu nad vlastními důvěryhodnými zdroji použijte připravenou pracovní
+kopii bodu s nainstalovanými závislostmi webu. Pro nový modul z příkladu
+doplňte soubor LICENSE s licencí, kterou jste pro svůj kód zvolili.
+
+```sh
+uv run --locked bodx seed --out dist/schools.json
+uv run --locked bodx dev dist/library --against "$BOD"
+# po ukonceni nahledu pomoci Ctrl+C
+uv run --locked bodx verify --local dist/library --against "$BOD"
+```
+
+`seed` vytvoří nový JSON a ponechá existující soubory beze změny. Dvě
+fiktivní školy mají každá čtyři účty, vazbu rodiče a žáka, třídu a hodinu.
+Místní ID účtů se záměrně opakují. Verze scénáře je v poli `format`.
+`test` a `verify` předávají cestu k dočasné kopii v proměnné
+`BODX_SCENARIO`. Náhled čerpá ze stejného generátoru. Příkaz seed je volitelný.
+Žádný z těchto scénářů nezapisuje do školní databáze.
+
+`dev` otevřete na http://127.0.0.1:4175 nebo zvolte jiný port pomocí
+`--port`. U modulů bez webu použijte `test`. Při startu nemá účet žádná
+práva. V nabídce Oprávnění modulu vyberte Všechna deklarovaná. Náhled
+použije funkci canAccess z modulu. Role a oprávnění měníte nezávisle.
+Přepnutím účtu vznikne nový stav dotazů. Tlačítko Obnovit scénář obnoví
+výchozí účet a oprávnění. Motiv a jazyk zůstanou zvolené.
+
+Vite sleduje zdroje webu. Po změně module.json spusťte dev znovu.
+Náhled používá skutečné komponenty bodu a místní simulaci volání fetch
+pro GET /api/v1/auth/me. Vyzkoušejte pomalou odpověď, stav načítání,
+403 a 503. Další cesty pod /api/ nemají v běžném režimu obsluhu a vracejí
+404. Posledních pět volání se zobrazuje v paměti bez parametrů a těl.
+Náhled nepřipojuje školní API a neověřuje serverová práva.
+
+`verify --local` spustí kontrolu kontraktu a sestavení do dočasného adresáře.
+U modulu s webem zahrnuje TypeScript a kontrolu výstupu federace.
+Na stejném Python wheelu ověří registraci a spustí autorské testy.
+Při neúspěchu vrací nenulový kód. Výstupy smaže, nic nepodepisuje ani
+nepublikuje. Samostatně zkontrolujte skutečný artefakt OCI a jeho podpis.
+
+## Kontrola obsahu balíčku
+
+Při sestavení a před načtením modulu porovnává bodx název, verzi, manifest a jediný vstup `bod.modules`. Balíček smí obsahovat pouze adresář `bod_<id>` a jeho metadata `.dist-info`. Používejte čistý Python, nejvýše 512 souborů a 8 MiB před rozbalením i po něm. Soubory musí odpovídat velikostem a otiskům SHA-256 v `RECORD`.
+
+Tato kontrola zjistí nesoulad obsahu. Autor může vytvořit nový `RECORD`, proto ověřte také původ vydání a jeho podpis. Úspěšné načtení nevypovídá o bezpečnosti chování modulu. Sestavujte a laďte místně jen vlastní nebo prověřené zdroje.
+
+## Izolovaná kontrola Pythonu
+
+Před prvním použitím připravte důvěryhodný místní Docker s linuxovými
+kontejnery a unixovým socketem. Použijte stejný obraz jako v bodx.
+
+```sh
+docker pull python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+uv run --locked bodx test dist/library --against "$BOD"
+```
+
+`test` sestaví Python a spustí registraci a testy v jednom dočasném
+kontejneru. `verify` bez přepínače používá tento postup pro modul bez webu.
+Pro webovou sestavu se zastaví a vyžádá výslovný místní běh. Příkaz
+nepřipojí pracovní složky ani socket Dockeru do kontejneru. Při chybě
+Dockeru nebo chybějícím obrazu se nepřepne na místní běh.
+
+- Přenáší se metadata, LICENSE, api/pyproject.toml, soubory Pythonu
+  v api/bod_ID a tests, fiktivní scénář a nástroje kitu. Používejte čistou
+  kopii s fiktivními daty, bez tajemství ve zdrojích. Odkazy jsou zakázané.
+  Procházení má limit 512 položek a hloubku 20, obsah zdrojů nejvýše 8 MiB.
+- Kontejner používá UID 65534, kořen jen pro čtení, vypnutou síť, odebrané
+  schopnosti Linuxu a pracovní prostor v paměti. Limity jsou 1 CPU, 384 MiB
+  paměti, 64 procesů a 75 sekund na běh uvnitř. Klient čeká nejvýše 90 sekund.
+  Výstup kódu modulu se nevypisuje. Návratový kód nemůže doložit bezpečnost
+  modulu ani nahradit nezávislou kontrolu vydání.
+- Podporována je šablona s Hatchling 1.33.0 a čistým Pythonem. Závislosti
+  autora se nestahují. Skript neinstaluje bod-core ani školní API.
+- V kontejneru najdete pod `BODX_DATABASES/<id školy>.sqlite` soubory pro
+  obě školy. Tabulky users, classes, families a lessons mají vždy sloupec
+  record s JSON z příslušného scénáře. Oba soubory jsou přístupné stejnému
+  testovacímu procesu. Slouží pro testy dat, ne pro oddělení oprávnění škol.
+  Neobsahují produkční schéma. Každý běh začíná s čistými daty.
+
+`build`, `dev`, `test --local` a `verify --local` mohou přímo na počítači
+spouštět autorský kód s přístupem k souborům a síti. Používejte je pouze
+nad vlastními důvěryhodnými zdroji. Pro kontrolu cizího modulu používejte
+`check` a `inspect` bez spuštění. I izolovaný test je vývojový nástroj.
+Neslouží k provozu nedůvěryhodných modulů ve škole.
+
+## Diagnostika a testování
+
+Příkazy v pracovní kopii používají stejný cíl a případné další manifesty jako
+`check`. Pro sestavení modulu doplňte do jeho kořene vlastní soubor LICENSE.
+
+```sh
+uv run --locked bodx inspect dist/library --against "$BOD"
+uv run --locked bodx doctor dist/library --against "$BOD"
+uv run --locked bodx test dist/library --against "$BOD"
+uv run --locked bodx test dist/library --against "$BOD" --local --match '*identity*' --debug
+```
+
+- `inspect` vypisuje JSON s verzí, pořadím načítání a deklaracemi včetně rolí,
+  tabulek a háčků API. Skutečná oprávnění uživatele určuje škola.
+- `doctor` kontroluje nástroje, obraz Dockeru a přítomnost licence. U webové části potřebuje
+  připravené zdroje bodu. Obě kontroly pracují bez importu modulu.
+- `test` sestaví Python wheel v kontejneru. Z balíčku načte
+  registraci a porovná verzi, identitu a manifest. Pak spustí unittest
+  z `tests/test_*.py`. Nové moduly obsahují příklad `tests/test_plugin.py`.
+  U starších modulů založte vlastní testy. Prázdný výběr, přeskočení celé
+  sady a chyba testu vrátí nenulový kód. Vzor `--match` platí pro celé
+  jméno testu. V debuggeru pdb před registrací zkuste `p name` a `c`.
+  Pro zastavení uvnitř vlastního testu vložte dočasně `breakpoint()`.
+
+Ladění vyžaduje `--local`. Místní testy používají prostředí bodx.
+Parametr `--with-module` ověřuje metadata závislostí. Pro testy závislé
+na hostiteli je potřeba samostatná vývojová instalace.
+
+Pro přejímku kitu včetně Dockeru spusťte po stažení obrazu
+`BODX_TEST_DOCKER=1 uv run --locked python -m unittest discover -s tests`.
 
 ## Místní sestavení
 
@@ -125,12 +259,49 @@ nainstaluje jej do dočasného prostředí a z této instalace vyexportuje sché
 
 ```sh
 uv lock --check
-uvx ruff check src scripts examples
-uvx ruff format --check src scripts examples
-uvx mypy --python-executable .venv/bin/python src scripts examples/person_import
+uvx ruff@0.15.18 check src scripts examples tests
+uvx ruff@0.15.18 format --check src scripts examples tests
+uvx mypy@2.1.0 --python-executable .venv/bin/python src scripts examples/person_import
 uv build --wheel
 ```
 
 Wheel obsahuje příkaz `bodx` včetně šablon a rozhraní `Module`, `Release` a `Target`.
 Ukázka CSV zůstává ve zdrojích. Při změně revize sdíleného balíčku ověřte
 shodu s manifesty cílového vydání bodu.
+
+## Podepsání metadat pro katalog
+
+Použijte samostatný klíč Ed25519 a OpenSSH s podporou podpisů.
+Předejte správci katalogu veřejný klíč odděleně od návrhu vydání.
+Soukromý klíč uchovávejte mimo zdroje, výstup sestavení a registr.
+
+Vytvořte jeden OCI manifest. Každý výstup sestavení na první úrovni
+má vlastní vrstvu pojmenovanou podle souboru nebo adresáře. Patří sem
+LICENSE, module.json, jeden wheel a u webové agendy také web. V anotacích
+org.opencontainers.image uveďte version, licenses, source a description.
+Před podpisem zkontrolujte původ, obsah a oprávnění balíčku.
+
+```sh
+oras manifest fetch "$ARTIFACT" --output dist/manifest.json
+uv run --locked bodx sign "$RELEASE" --manifest dist/manifest.json \
+  --key "$PUBLISHER_KEY" --out dist/release.sig
+```
+
+RELEASE je kanonický soubor z pack a ARTIFACT je jeho přesná adresa
+včetně otisku. Nástroj kontroluje shodu otisku, verze a licence.
+Podepisuje původní bajty metadat v prostoru bod-release-v1. Předává se
+soubor vydání, manifest OCI a release.sig. Vydání zůstává u autora.
+Podpis neurčuje, zda škola souhlasí s instalací nebo přístupem k datům.
+
+## Kontrola převzatého vydání
+
+Školní nástroj může po ověření OCI použít `bodx.sandbox.probe_release`.
+Tato cesta přijímá přesné bajty wheelu a metadata. Zdrojový projekt již
+nesestavuje. V dočasném kontejneru zkontroluje vstup, identitu, verzi a
+manifest. K dispozici nejsou databáze školy ani testovací scénář. Výsledek
+nenahrazuje posouzení zdrojů ani zkoušku s hostitelským API. Zpracování
+webových aktiv a běžící služba nejsou součástí tohoto kroku.
+
+## Licence a spolupráce
+
+Bod vzniká jako maturitní projekt. Během jeho zpracování nepřijímáme externí příspěvky do nástroje. Vlastní moduly můžete vyvíjet odděleně. Podrobnosti najdete v [pravidlech projektu](CONTRIBUTING.md) a [licenci MIT](LICENSE). Do veřejných hlášení nevkládejte údaje školy, přístupové údaje ani neveřejné balíčky.

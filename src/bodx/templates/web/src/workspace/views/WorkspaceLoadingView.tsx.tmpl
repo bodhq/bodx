@@ -1,5 +1,12 @@
-import { LoadingState } from "@bod/core";
+import { EmptyState, LoadingState, Skeleton } from "@bod/core";
 
+import { WorkspaceFrame } from "../components/WorkspaceFrame";
+
+// pri zmene obsahu uprav zastupny tvar spolu s WorkspaceView
 export function WorkspaceLoadingView() {
-  return <LoadingState />;
+  return (
+    <WorkspaceFrame>
+      <LoadingState placeholder={<EmptyState title={<Skeleton variant="value" />} />} />
+    </WorkspaceFrame>
+  );
 }
