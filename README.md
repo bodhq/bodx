@@ -149,6 +149,8 @@ Dockeru nebo chybějícím obrazu se nepřepne na místní běh.
 - Přenáší se metadata, LICENSE, api/pyproject.toml, soubory Pythonu
   v api/bod_ID a tests, fiktivní scénář a nástroje kitu. Používejte čistou
   kopii s fiktivními daty, bez tajemství ve zdrojích. Odkazy jsou zakázané.
+  V api/pyproject.toml lze v sekci `[tool.bodx]` výslovně doplnit
+  `test-data = ["data/layout.json"]` relativně k api/bod_ID.
   Procházení má limit 512 položek a hloubku 20, obsah zdrojů nejvýše 8 MiB.
 - Kontejner používá UID 65534, kořen jen pro čtení, vypnutou síť, odebrané
   schopnosti Linuxu a pracovní prostor v paměti. Limity jsou 1 CPU, 384 MiB

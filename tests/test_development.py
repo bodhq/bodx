@@ -180,6 +180,17 @@ class Schools(unittest.TestCase):
                 "tests/test_plugin.py",
             },
         )
+        project = self.folder / "api/pyproject.toml"
+        with project.open("a") as stream:
+            stream.write('\n[tool.bodx]\ntest-data = ["layout.json"]\n')
+        with self.assertRaises(ValueError):
+            sources(self.folder, module, "0.1.0")
+        (self.folder / "api/bod_library/layout.json").write_text("{}")
+        (self.folder / "api/bod_library/private.json").write_text("{}")
+        self.assertEqual(
+            set(sources(self.folder, module, "0.1.0")) - set(data),
+            {"api/bod_library/layout.json"},
+        )
         link = self.folder / "tests/link.py"
         link.symlink_to(self.folder / "LICENSE")
         with self.assertRaises(ValueError):
