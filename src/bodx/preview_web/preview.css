@@ -1,6 +1,8 @@
-#root > .app-main {
-  height: 100dvh;
-  overflow: auto;
-  --page-padding: var(--bod-space-4);
-  --section-gap: var(--bod-space-4);
+@import "@bod/core/styles.css";
+@source "./agenda";
+.bodx-trigger {
+  position: fixed;
+  inset-inline-end: var(--bod-space-3);
+  bottom: max(var(--bod-space-3), env(safe-area-inset-bottom));
+  z-index: 20;
 }
