@@ -35,8 +35,9 @@ export default defineConfig({
       ],
     },
     headers: {
+      // WebKit kontroluje stazeni lokalniho souboru z ramce i proti frame-src
       "Content-Security-Policy":
-        "default-src 'self'; connect-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'self'; form-action 'none'; base-uri 'none'",
+        "default-src 'self'; connect-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob:; frame-ancestors 'self'; form-action 'none'; base-uri 'none'",
     },
   },
   plugins: [
