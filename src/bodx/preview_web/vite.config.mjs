@@ -8,7 +8,7 @@ const root = process.env.BOD_ROOT;
 const core = resolve(root, "packages/core-web");
 export default defineConfig({
   envDir: false,
-  publicDir: false,
+  publicDir: "public",
   cacheDir: ".cache",
   resolve: {
     alias: { "next-themes": resolve(core, "node_modules/next-themes") },
@@ -36,7 +36,7 @@ export default defineConfig({
     },
     headers: {
       "Content-Security-Policy":
-        "default-src 'self'; connect-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
+        "default-src 'self'; connect-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'self'; form-action 'none'; base-uri 'none'",
     },
   },
   plugins: [
@@ -54,6 +54,14 @@ export default defineConfig({
             );
             setTimeout(() => server.close(), 150);
           }
+        });
+        server.middlewares.use((request, _response, next) => {
+          if (
+            request.headers.accept?.includes("text/html") &&
+            request.url?.startsWith("/app/")
+          )
+            request.url = "/preview.html";
+          next();
         });
         // zadna proxy do skolni instalace ani pri chybe simulace
         server.middlewares.use("/api", (_request, response) => {

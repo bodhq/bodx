@@ -1,12 +1,24 @@
 """argumenty bodx sdilene prikazy pro autory modulu"""
 
 import argparse
+from importlib.metadata import version
 from pathlib import Path
+
+
+def versions() -> str:
+    cli = version("bod-extension-kit")
+    return f"bodx {cli}, bod-module-kit {version('bod-module-kit')}"
 
 
 def arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="bodx", description="Příprava a kontrola komunitních modulů bodu."
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=versions(),
+        help="Zobrazit verze CLI a pravidel modulů",
     )
     commands = parser.add_subparsers(dest="command", required=True, title="Příkazy")
     commands.add_parser("schema", help="Vypsat schéma metadat vydání")

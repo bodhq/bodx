@@ -7,12 +7,12 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from .arguments import arguments
+from .arguments import arguments, versions
 from .build import build, check_project
 from .diagnostics import describe, missing
 from .files import encode, load, write
 from .modules import Module, Release, Target
-from .preview import preview
+from .preview import preview, preview_contract
 from .sandbox import isolated
 from .scaffold import create
 from .scenarios import scenario
@@ -88,6 +88,14 @@ def run(args: argparse.Namespace) -> None:
     elif args.command == "inspect":
         sys.stdout.buffer.write(encode(describe(manifest, target, version, order)))
     elif args.command == "doctor":
+        print(versions())
+        if manifest.web.enabled:
+            try:
+                preview_contract(args.against.resolve())
+            except ValueError as exc:
+                print(f"Náhled není dostupný. {exc}")
+            else:
+                print("Rozhraní @bod/core/preview-v1 je dostupné.")
         issues = missing(folder, manifest, args.against)
         if issues:
             raise ValueError("\n".join(issues))

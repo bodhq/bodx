@@ -1,5 +1,6 @@
 import { useAuthStore, type User } from "@bod/core";
 import scenario from "./scenario.json";
+import fixtures from "./fixtures.json";
 import manifest from "./manifest.json";
 
 export const schools = scenario.schools;
@@ -28,7 +29,12 @@ export function activate(options: Options, record: (value: string) => void) {
   const { school, account, rights, mode, locale } = options;
   const permissions =
     rights === "granted"
-      ? Object.keys(("permissions" in manifest && manifest.permissions) || {})
+      ? [
+          ...Object.keys(
+            ("permissions" in manifest && manifest.permissions) || {},
+          ),
+          ...fixtures.permissions,
+        ]
       : [];
   const user: User = {
     ...schools[school]!.users[account]!,
@@ -45,16 +51,45 @@ export function activate(options: Options, record: (value: string) => void) {
       return original(input, init);
     const request = new Request(input, init);
     const known = url.pathname === endpoint && request.method === "GET";
+    const key = url.pathname + url.search;
+    const routes: Record<string, unknown[]> = fixtures.get;
+    const simulated =
+      request.method === "GET" &&
+      Object.hasOwn(routes, key) &&
+      school < routes[key]!.length;
     const status =
-      mode === "denied" ? 403 : mode === "error" ? 503 : known ? 200 : 404;
+      mode === "denied"
+        ? 403
+        : mode === "error"
+          ? 503
+          : known
+            ? 200
+            : simulated
+              ? rights === "granted"
+                ? 200
+                : 403
+              : 404;
     if (mode === "slow")
       await new Promise((resolve) => setTimeout(resolve, 1000));
     request.signal.throwIfAborted();
     if (current !== revision) throw new DOMException("Aborted", "AbortError");
-    record([request.method, known ? endpoint : "/api/…", status].join(" "));
-    return Response.json(status === 200 ? user : { detail: "Simulation" }, {
-      status,
-    });
+    record(
+      [
+        request.method,
+        known ? endpoint : simulated ? url.pathname : "/api/…",
+        status,
+      ].join(" "),
+    );
+    return Response.json(
+      status === 200
+        ? known
+          ? user
+          : routes[key]![school]
+        : { detail: "Simulation" },
+      {
+        status,
+      },
+    );
   };
   return user;
 }

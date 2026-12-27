@@ -1,11 +1,13 @@
 import {
   AppProviders,
+  Toaster,
+  HistoryGuard,
   Badge,
-  DisclosureButton,
+  Dialog,
   Button,
   EmptyState,
   FormGrid,
-  Page,
+  NavigationLink,
   Panel,
   PanelHeader,
   PanelToolbar,
@@ -13,16 +15,12 @@ import {
   bindButtonInteractions,
   type FrontendModule,
 } from "@bod/core";
-import "@bod/core/styles.css";
+
 import { useTheme } from "next-themes";
-import { Fragment, useState } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  createMemoryRouter,
-  RouterProvider,
-  Routes,
-  Route,
-} from "react-router";
+import { createBrowserRouter, RouterProvider } from "react-router";
+import { ModulePreview } from "@bod/core/preview-v1";
 import entry from "./agenda/entry";
 import { cs, en } from "./messages";
 import {
@@ -36,8 +34,7 @@ import {
 import "./preview.css";
 
 const plugin: FrontendModule = entry;
-const Provider = plugin.provider ?? Fragment;
-const Placeholder = plugin.loading;
+
 const unbind = bindButtonInteractions();
 import.meta.hot?.dispose(unbind);
 
@@ -49,21 +46,12 @@ function Controls({
   change: (patch: Partial<Options>) => void;
 }) {
   const t = settings.locale === "cs" ? cs : en;
-  const [expanded, setExpanded] = useState(true);
+
   const { setTheme, resolvedTheme } = useTheme();
   return (
     <Panel stack padded>
       <PanelHeader
-        title={
-          <DisclosureButton
-            expanded={expanded}
-            controls="controls"
-            onClick={() => setExpanded(!expanded)}
-          >
-            {t.title}
-          </DisclosureButton>
-        }
-        eyebrow="bodx"
+        title={schools[settings.school]!.title}
         actions={
           <PanelToolbar>
             <Button
@@ -90,7 +78,7 @@ function Controls({
           </PanelToolbar>
         }
       />
-      <div id="controls" hidden={!expanded}>
+      <div>
         <FormGrid layout="filters">
           <Select
             label={t.school}
@@ -160,57 +148,85 @@ function Preview() {
     setRequests([]);
     setSession({ options: next, user: activate(next, record), key: key + 1 });
   }
-  const allowed = plugin.canAccess(
-    (p) => user.permissions?.includes(p) ?? false,
-    user.active_role,
-  );
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    function tools(event: MessageEvent) {
+      if (
+        event.origin === location.origin &&
+        event.source === window.parent &&
+        event.data === "bodx:tools"
+      )
+        setOpen(true);
+    }
+    function shortcut(event: KeyboardEvent) {
+      if (event.altKey && event.code === "KeyD") {
+        event.preventDefault();
+        setOpen((value) => !value);
+      }
+    }
+    window.addEventListener("message", tools);
+    window.addEventListener("keydown", shortcut);
+    if (window.parent !== window)
+      window.parent.postMessage(
+        { type: "bodx:ready", locale: options.locale },
+        location.origin,
+      );
+    return () => {
+      window.removeEventListener("message", tools);
+      window.removeEventListener("keydown", shortcut);
+    };
+  }, [options.locale]);
   return (
     <AppProviders key={key}>
-      <div className="app-main">
-        <Page>
-          <Controls settings={options} change={change} />
-          {!allowed ? (
-            <EmptyState title={t.blocked} />
-          ) : options.mode === "loading" ? (
-            <Placeholder />
-          ) : (
-            <Provider>
-              <Routes>
-                {plugin.pages.map(({ path, component: View }) => (
-                  <Route key={path} path={path} element={<View />} />
-                ))}
-                <Route path="*" element={<EmptyState title={t.missing} />} />
-              </Routes>
-            </Provider>
-          )}
-          <Panel stack padded>
-            <PanelHeader
-              title={t.requests}
-              description={t.note}
-              actions={
-                <Button
-                  variant="secondary"
-                  onClick={() => void fetch(endpoint).catch(() => {})}
-                >
-                  {t.check}
-                </Button>
-              }
-            />
-            <PanelToolbar>
-              <Badge>{user.username}</Badge>
-              <output aria-live="polite">
-                {requests.join(", ") || t.empty}
-              </output>
-            </PanelToolbar>
-          </Panel>
-        </Page>
-      </div>
+      <HistoryGuard>
+        <ModulePreview
+          module={plugin}
+          loading={options.mode === "loading"}
+          blocked={<EmptyState title={t.blocked} />}
+          missing={
+            <NavigationLink href={plugin.navigation.href}>
+              {t.back}
+            </NavigationLink>
+          }
+        />
+      </HistoryGuard>
+      <Toaster />
+      {window === window.parent && (
+        <div className="bodx-trigger">
+          <Button variant="secondary" onClick={() => setOpen(true)}>
+            bodx
+          </Button>
+        </div>
+      )}
+      <Dialog title={t.title} open={open} onClose={() => setOpen(false)}>
+        <Controls settings={options} change={change} />
+        <Panel stack padded>
+          <PanelHeader
+            title={t.requests}
+            description={t.note}
+            actions={
+              <Button
+                variant="secondary"
+                onClick={() => void fetch(endpoint).catch(() => {})}
+              >
+                {t.check}
+              </Button>
+            }
+          />
+          <PanelToolbar>
+            <Badge>{user.username}</Badge>
+            <output aria-live="polite">{requests.join(", ") || t.empty}</output>
+          </PanelToolbar>
+        </Panel>
+        <Button onClick={() => setOpen(false)}>{t.done}</Button>
+      </Dialog>
     </AppProviders>
   );
 }
-const router = createMemoryRouter([{ path: "*", element: <Preview /> }], {
-  initialEntries: [plugin.navigation.href],
-});
+if (location.pathname === "/preview.html")
+  history.replaceState(null, "", plugin.navigation.href);
+const router = createBrowserRouter([{ path: "*", element: <Preview /> }]);
+import.meta.hot?.dispose(() => router.dispose());
 const root = createRoot(document.getElementById("root")!);
 root.render(<RouterProvider router={router} />);
 import.meta.hot?.on("bodx:restart", () => {

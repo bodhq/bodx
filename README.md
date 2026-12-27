@@ -29,6 +29,14 @@ bez importu kódu modulů. Instalaci školy spravuje příkaz `bod`.
 
 Pracujte z kořene klonu [bodhq/bodx](https://github.com/bodhq/bodx). Příkaz i import se jmenují `bodx`. Python distribuci najdete pod původním názvem `bod-extension-kit`.
 
+Při aktualizaci čistého klonu použijte na hlavní větvi `git pull --ff-only` a
+`uv sync --locked`. Pro instalaci z balíčku použijte po ověření nového vydání
+`uv tool install --force ./bod_extension_kit-VERZE-py3-none-any.whl` se skutečným
+názvem souboru. Příkaz `bodx --version` vypíše verzi nástroje a knihovny pravidel.
+Při práci z klonu ho spusťte přes `uv run --locked bodx --version`.
+Příkaz `doctor` u webového modulu také kontroluje, zda cílový strom poskytuje
+rozhraní náhledu. Jeho absence nebrání samotné kontrole metadat a sestavení.
+
 Použijte Python 3.12, Git a uv. Proměnnou `BOD` nastavte na cestu ke zdrojům
 bodu nebo k důvěryhodnému souboru `release.json` z konkrétního vydání.
 Adresář nového modulu musí být volný. Jeho název je zároveň identifikátorem.
@@ -86,12 +94,29 @@ použije funkci canAccess z modulu. Role a oprávnění měníte nezávisle.
 Přepnutím účtu vznikne nový stav dotazů. Tlačítko Obnovit scénář obnoví
 výchozí účet a oprávnění. Motiv a jazyk zůstanou zvolené.
 
-Vite sleduje zdroje webu. Po změně module.json spusťte dev znovu.
-Náhled používá skutečné komponenty bodu a místní simulaci volání fetch
-pro GET /api/v1/auth/me. Vyzkoušejte pomalou odpověď, stav načítání,
-403 a 503. Další cesty pod /api/ nemají v běžném režimu obsluhu a vracejí
-404. Posledních pět volání se zobrazuje v paměti bez parametrů a těl.
-Náhled nepřipojuje školní API a neověřuje serverová práva.
+### Shell vybraného bodu
+
+Příkaz `dev` vyžaduje export `@bod/core/preview-v1` v pracovní kopii zvolené přes `--against`. Tento vstup skládá skutečný shell, navigaci modulu a drobečkovou navigaci. Značka a písmo pocházejí z veřejných adresářů deklarovaných hostitelem v `bodPreview.assets`. Změny rozvržení v jádře nevyžadují kopírování komponent. Po změně manifestu, ukázkových dat nebo veřejných souborů spusťte dev znovu.
+
+- **Vývojový náhled** otevře nastavení scénáře a posledních pět volání bez těl a parametrů. Během úprav lze přepnout jazyk, motiv, roli a odezvu API.
+- Tlačítko s rozměry mění skutečnou šířku a výšku rámce v CSS pixelech. Prázdný rozměr se přizpůsobí oknu. Otočením prohodíte rozměry bez obnovení modulu.
+- **Samostatně** otevře čistý náhled v nové kartě s vlastním počátečním scénářem. Panel v něm otevřete tlačítkem bodx nebo pomocí Alt+D, pokud zkratku nepřebírá prohlížeč.
+
+### Fiktivní odpovědi API
+
+Výchozí simulace obsluhuje GET /api/v1/auth/me. Do volitelného souboru `preview/api.json` patří pouze smyšlené údaje. Klíč odpovědi obsahuje přesnou cestu v prostoru modulu včetně parametrů. První odpověď je pro školu A, druhá pro školu B. Následující příklad předpokládá modul library se závislostí school.
+
+```json
+{
+  "format": 1,
+  "permissions": ["registry.manage"],
+  "get": {
+    "/api/v1/library/books?offset=0": [[{"title": "Ukázková kniha"}], []]
+  }
+}
+```
+
+Doplňková práva musejí patřit deklarovaným závislostem. Použijí se jen v simulaci po výběru všech oprávnění. Volání bez odpovídající ukázky vrací ve standardním režimu 404. Lze zkusit zpoždění, načítání, 403 a 503. Náhled nepřipojuje školní API a neověřuje serverová práva.
 
 `verify --local` spustí kontrolu kontraktu a sestavení do dočasného adresáře.
 U modulu s webem zahrnuje TypeScript a kontrolu výstupu federace.
