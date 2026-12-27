@@ -1,77 +1,42 @@
-:root {
-  color-scheme: dark;
-  font: 13px system-ui;
-  background: #19191b;
-  color: #fafafa;
-}
-body {
-  margin: 0;
-}
+@import "@bod/core/styles.css";
+
+/* ram nastroju ma vlastni motiv, nahled v iframe meni vzhled nezavisle */
 #root {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   height: 100dvh;
+  background: var(--theme-surface-0);
 }
 header,
 header div,
-label {
+header label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--control-gap);
   flex-wrap: wrap;
 }
 header {
-  padding: 8px 12px;
+  padding: var(--bod-space-2) var(--bod-space-3);
   max-height: 30dvh;
   overflow: auto;
-  background: #242426;
+  background: var(--theme-surface-100);
 }
-strong {
-  font-size: 16px;
-  letter-spacing: -0.04em;
-  padding-inline-end: 6px;
+header strong {
+  font-size: var(--bod-type-emphasis);
+  letter-spacing: var(--tracking-title);
+  margin-inline-end: auto;
 }
-label {
-  color: #d2d2d6;
+header label {
+  flex: 1 1 8rem;
+  font-size: var(--bod-type-small);
+  font-weight: var(--bod-type-semibold);
+  gap: var(--field-gap);
 }
-button,
-a,
-input {
-  font: inherit;
-  color: inherit;
-  background: #39393c;
-  border: 0;
-  border-radius: 9px;
-  padding: 8px;
-  text-decoration: none;
-}
-button,
-a {
-  cursor: pointer;
-}
-button:disabled {
-  opacity: 0.6;
-}
-button:hover,
-a:hover {
-  background: #49494c;
-}
-header > button:first-of-type {
-  background: #c9fa66;
-  color: #202313;
-  font-weight: 600;
-}
-input {
-  width: 5ch;
-  background: #18181a;
-  color: white;
+header label input {
   font-variant-numeric: tabular-nums;
   appearance: textfield;
 }
-input::placeholder {
-  color: #ddd;
-}
-input::-webkit-inner-spin-button {
+header input::-webkit-inner-spin-button {
   appearance: none;
 }
 main {
@@ -83,27 +48,31 @@ iframe {
   flex: none;
   margin: auto;
   border: 0;
-  background: white;
+  background: var(--theme-surface-0);
 }
-
 #dimensions {
   position: fixed;
-  inset: 3.5rem auto auto 12px;
-  margin: 0;
-  box-sizing: border-box;
-  width: min(390px, 100% - 24px);
-  padding: 14px;
-  border: none;
-  border-radius: 14px;
-  background: #242426;
-  box-shadow: 0 8px 32px rgb(0 0 0 / 24%);
+  inset: auto;
+  inset-block-start: calc(var(--control-size) + var(--bod-space-4));
+  inset-block-start: anchor(bottom, calc(var(--control-size) + var(--bod-space-4)));
+  inset-inline-end: var(--popup-inset);
+  margin: var(--popup-gap) 0 0;
+  width: min(25rem, 100% - 2 * var(--popup-inset));
+  max-height: calc(100dvh - 2 * var(--popup-inset) - var(--control-size));
+  padding: var(--bod-space-4);
+  border: 1px solid var(--theme-border-subtle);
+  border-radius: var(--radius-panel);
+  background: var(--theme-surface-100);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-overlay);
+  overflow: auto;
 }
 #dimensions:popover-open {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--control-gap);
   align-items: center;
 }
-#dimensions input {
-  font-size: 16px;
+#dimensions > div {
+  flex-basis: 100%;
 }

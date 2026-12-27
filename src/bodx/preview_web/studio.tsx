@@ -1,7 +1,23 @@
+import { Button, NavigationButton, bindButtonInteractions } from "@bod/core";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { cs, en } from "./messages";
 import "./studio.css";
+
+const preference = window.matchMedia("(prefers-color-scheme: dark)");
+function applyStudioTheme() {
+  const root = document.documentElement;
+  root.dataset.theme = preference.matches ? "dark" : "light";
+  root.classList.toggle("dark", preference.matches);
+}
+applyStudioTheme();
+preference.addEventListener("change", applyStudioTheme);
+import.meta.hot?.dispose(() =>
+  preference.removeEventListener("change", applyStudioTheme),
+);
+
+const unbind = bindButtonInteractions();
+import.meta.hot?.dispose(unbind);
 
 function Studio() {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -44,7 +60,7 @@ function Studio() {
     <>
       <header>
         <strong>bodx</strong>
-        <button
+        <Button
           disabled={!ready}
           onClick={() =>
             frame.current?.contentWindow?.postMessage(
@@ -54,10 +70,10 @@ function Studio() {
           }
         >
           {t.title}
-        </button>
-        <button popoverTarget="dimensions" aria-label={t.dimensions}>
+        </Button>
+        <NavigationButton size="default" popoverTarget="dimensions" aria-label={t.dimensions}>
           {actual.width} × {actual.height}
-        </button>
+        </NavigationButton>
         <section popover="auto" id="dimensions">
           <div>
             {(["width", "height"] as const).map((axis) => (
@@ -65,6 +81,7 @@ function Studio() {
                 {t[axis]}
                 <input
                   type="number"
+                  className="ui-control"
                   min="240"
                   max="4096"
                   step="1"
@@ -84,7 +101,8 @@ function Studio() {
               </label>
             ))}
           </div>
-          <button
+          <NavigationButton
+            size="default"
             onClick={() =>
               resize({
                 width: String(actual.height),
@@ -93,11 +111,11 @@ function Studio() {
             }
           >
             {t.swap}
-          </button>
-          <button onClick={() => resize({ width: "", height: "" })}>
+          </NavigationButton>
+          <NavigationButton size="default" onClick={() => resize({ width: "", height: "" })}>
             {t.fit}
-          </button>
-          <a href="/preview.html" target="_blank" rel="noreferrer">
+          </NavigationButton>
+          <a className="nav-link ui-navigation-button" data-size="default" href="/preview.html" target="_blank" rel="noreferrer">
             {t.direct}
           </a>
         </section>
