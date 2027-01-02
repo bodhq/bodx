@@ -53,6 +53,55 @@ class Development(unittest.TestCase):
         self.assertEqual(result.returncode, 0 if success else 1, result.stderr)
         return result.stdout + result.stderr
 
+    def test_pack_built_web_checks_both_versions(self):
+        from bodx import Module
+        from bodx.build import build_wheel
+
+        source = self.folder
+        manifest = source / "module.json"
+        data = json.loads(manifest.read_text())
+        data["web"] = {"enabled": True}
+        manifest.write_text(json.dumps(data))
+        self.folder = source.parent / "dist/library"
+        web = self.folder / "web"
+        web.mkdir(parents=True)
+        (self.folder / "module.json").write_bytes(manifest.read_bytes())
+        build_wheel(source, Module.model_validate(data), self.folder)
+        release = self.folder.parent / "release.json"
+        args = (
+            "--publisher",
+            "demo",
+            "--license",
+            "MIT",
+            "--artifact",
+            "demo.invalid/demo/library@sha256:" + "a" * 64,
+            "--out",
+            release,
+            "--version",
+        )
+
+        def federation(version):
+            (web / "mf-manifest.json").write_text(
+                json.dumps(
+                    {
+                        "name": "library",
+                        "metaData": {"buildInfo": {"buildVersion": version}},
+                        "exposes": [
+                            {"path": "./" + item}
+                            for item in ("public", "definition", "plugin")
+                        ],
+                    }
+                )
+            )
+
+        federation("0.1.1")
+        self.cli("pack", *args, "0.1.1", success=False)
+        self.cli("pack", *args, "0.1.0", success=False)
+        self.assertFalse(release.exists())
+        federation("0.1.0")
+        self.cli("pack", *args, "0.1.0")
+        self.assertEqual(json.loads(release.read_text())["manifest"], data)
+
     def test_release_contents_before_import(self):
         out = self.folder.parent / "release"
         self.cli("build", "--out", out)

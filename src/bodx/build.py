@@ -94,6 +94,7 @@ def build_web(root: Path, source: Path, stage: Path, module: Module, out: Path) 
                 "extends": str(root / "tsconfig.base.json"),
                 "compilerOptions": {
                     "jsx": "react-jsx",
+                    "lib": ["dom", "dom.iterable", "esnext"],
                     "noEmit": True,
                     "types": ["vite/client"],
                 },
@@ -111,15 +112,34 @@ def build_web(root: Path, source: Path, stage: Path, module: Module, out: Path) 
         cwd=app,
         check=True,
     )
+    check_web_output(out, module, load(web / "package.json")["version"])
+
+
+def check_web_output(out: Path, module: Module, version: str) -> None:
     manifest = load(out / "web/mf-manifest.json")
     entries = {item["path"] for item in manifest["exposes"]}
     if (
         manifest["name"] != module.id
-        or manifest["metaData"]["buildInfo"]["buildVersion"]
-        != load(web / "package.json")["version"]
+        or manifest["metaData"]["buildInfo"]["buildVersion"] != version
         or not {"./plugin", "./definition", "./public"} <= entries
     ):
         raise ValueError("Federovaný manifest neodpovídá modulu.")
+
+
+def check_pack(folder: Path, module: Module, target: Target, version: str) -> None:
+    wheels = list(folder.glob("*.whl"))
+    if (folder / "api").exists() or not wheels:
+        source_version = check_project(folder, module, target)
+        if source_version is not None and version != source_version:
+            raise ValueError("Verze vydání neodpovídá zdrojům.")
+        return
+    if len(wheels) != 1 or wheels[0].is_symlink():
+        raise ValueError("Chybí jednoznačný balíček pro Python.")
+    validate_wheel(wheels[0], module.document(), version)
+    if module.web.enabled != (folder / "web").is_dir():
+        raise ValueError("Adresář web neodpovídá hodnotě web.enabled.")
+    if module.web.enabled:
+        check_web_output(folder, module, version)
 
 
 def build(folder: Path, module: Module, source: Path, destination: Path) -> None:

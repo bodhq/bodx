@@ -1,9 +1,7 @@
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
-  <img src="docs/assets/banner.svg" alt="Vývoj modulů" width="100%">
+  <img src="docs/assets/banner.svg" alt="bodx · Vývoj modulů" width="100%">
 </picture>
-
-<h1 align="center">bodx</h1>
 
 <p align="center">Nástroj pro autory komunitních modulů bodu. Od první šablony po podepsaná metadata vydání.</p>
 
@@ -37,6 +35,11 @@ Při spuštění z bodu ji nastaví vývojový příkaz na kořen IS. Výslovný
 `--against` má vždy přednost. Bez obou vstupů vyžaduje CLI zadání cíle.
 
 ## První modul
+
+Pro webový náhled použijte [ověřenou revizi bodu](https://github.com/bodhq/bod/tree/67e32c57ad23908424bc88d3c67fd529e3a454da)
+s exportem `@bod/core/preview-v1`. V jejím kořeni spusťte
+`pnpm install --frozen-lockfile` a `pnpm gen:client`. Dostupnost rozhraní ověří
+`bodx doctor`. Kontrola manifestu může projít i na jádře bez podpory náhledu.
 
 Pracujte z kořene klonu [bodhq/bodx](https://github.com/bodhq/bodx). Příkaz i import se jmenují `bodx`. Python distribuci najdete pod původním názvem `bod-extension-kit`.
 
@@ -245,25 +248,67 @@ složku modulů bodu a nic neinstaluje do školy.
 
 ## Podklady pro registr
 
-Po sestavení a vydání artefaktu nastavte `ARTIFACT` na jeho plnou adresu
-OCI s otiskem `@sha256`. Uveďte skutečného vydavatele, verzi a licenci.
-V manifestu nebo indexu OCI uveďte anotace `org.opencontainers.image.source`
-(HTTPS adresa repozitáře), `org.opencontainers.image.description` (veřejný
-popis do 280 znaků), `org.opencontainers.image.version` a
-`org.opencontainers.image.licenses`. Poslední dvě hodnoty musí souhlasit
-s údaji vydání předávanými registru.
+### Místní balíček OCI
 
-Příkaz `pack` vytvoří nový soubor s metadaty. Obsah artefaktu nestahuje
-ani neověřuje. Verzi jádra přečte ze zadaného cíle.
+Příklad navazuje na sestavení Knihovny výše. Používá ORAS 1.5 a uloží jeden
+manifest a jeho vrstvy do nového adresáře na disku. Nahraďte zdroj skutečnou
+HTTPS adresou repozitáře, popis veřejným textem do 280 znaků a verzi a licenci
+údaji svého vydání. Pro modul bez webu vynechte poslední argument `web`.
+
+```sh
+VERSION=0.1.0
+SOURCE=https://demo.invalid/demo/library
+OUT="$PWD/dist/oci"
+mkdir "$OUT"
+(
+  cd dist/artifacts/library || exit 1
+  oras push --oci-layout "$OUT/library:$VERSION" --export-manifest "$OUT/manifest.json" \
+    --annotation "org.opencontainers.image.source=$SOURCE" \
+    --annotation "org.opencontainers.image.description=Knihovna pro školu" \
+    --annotation "org.opencontainers.image.version=$VERSION" \
+    --annotation "org.opencontainers.image.licenses=MIT" \
+    LICENSE module.json *.whl web
+)
+oras resolve --oci-layout "$OUT/library:$VERSION"
+```
+
+Zkontrolujte výstup a uchovejte otisk manifestu. Školní nástroj ověřuje
+i vrstvu `web`. Pilot ji nespouští v aplikaci. Spouštět lze schválené
+izolované úlohy podle pravidel školy.
+
+### Vydání u autora
+
+Další krok odešle balíček do vašeho registru. Pro místní zkoušku jej vynechte.
+Nastavte `REPOSITORY` na adresu vlastního úložiště ve tvaru
+`registry.example.org/demo/library` bez protokolu a značky. Po přihlášení
+zveřejněte pouze prověřený obsah. Pro metadata použijte neměnný otisk.
+Při chybě kopírování nebo neshodě otisků zastavte vydání.
+V příkazu `pack` nahraďte `demo` svým ID vydavatele a MIT skutečnou licencí.
+
+```sh
+oras cp --from-oci-layout "$OUT/library:$VERSION" "$REPOSITORY:$VERSION" &&
+  ARTIFACT="$REPOSITORY@$(oras resolve --oci-layout "$OUT/library:$VERSION")" &&
+  oras manifest fetch "$ARTIFACT" --output "$OUT/downloaded.json" &&
+  cmp "$OUT/manifest.json" "$OUT/downloaded.json"
+```
+
+Příkaz `pack` vytvoří nový soubor s metadaty. Poslední část cesty ke
+sestavení musí odpovídat ID modulu. U místního výstupu `build` zkontroluje
+manifest a verzi ve wheelu a u webové agendy také verzi a vstupy ve
+`web/mf-manifest.json`. Verzi jádra přečte ze zadaného cíle. Vzdálený
+artefakt nestahuje ani neověřuje.
 
 ```sh
 uv run --locked bodx schema
-uv run --locked bodx pack dist/library --against "$BOD" \
-  --publisher demo --version 0.1.0 --license MIT --artifact "$ARTIFACT" \
+uv run --locked bodx pack dist/artifacts/library --against "$BOD" \
+  --publisher demo --version "$VERSION" --license MIT --artifact "$ARTIFACT" \
   --out dist/library-release.json
 ```
 
-Předejte výstup do [registru](https://github.com/bodhq/registry). Schválení
+Nastavte `RELEASE=dist/library-release.json` a pokračujte
+[podpisem metadat](#podepsání-metadat-pro-katalog). Do
+[registru](https://github.com/bodhq/registry) předejte i podpis a manifest.
+Schválení
 vydavatele, původu balíčku a přístupu školy se z metadat nedá odvodit.
 
 ## Přechod z verze 0.1

@@ -8,7 +8,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from .arguments import arguments, versions
-from .build import build, check_project
+from .build import build, check_pack, check_project
 from .diagnostics import describe, missing
 from .files import encode, load, write
 from .modules import Module, Release, Target
@@ -68,6 +68,20 @@ def run(args: argparse.Namespace) -> None:
         create(folder, manifest, target, args.version, args.title_en, args.license_file)
         print(f"Modul je v adresáři {folder}.")
         return
+    if args.command == "pack":
+        check_pack(folder, manifest, target, args.version)
+        release = Release(
+            format=1,
+            publisher=args.publisher,
+            version=args.version,
+            core_version=target.version,
+            artifact=args.artifact,
+            license=args.license,
+            manifest=manifest,
+        )
+        write(args.out, encode(release.model_dump(exclude_unset=True)))
+        print(f"Metadata vydání jsou v souboru {args.out}.")
+        return
     version = check_project(folder, manifest, target)
     if args.command in {"dev", "verify"}:
         if version is None:
@@ -116,20 +130,6 @@ def run(args: argparse.Namespace) -> None:
         print(f"Výsledek sestavení je v adresáři {args.out}.")
     elif args.command == "check":
         print(f"Jádro {target.version}. Pořadí modulů: {', '.join(order)}.")
-    else:
-        if version is not None and args.version != version:
-            raise ValueError("Verze vydání neodpovídá zdrojům.")
-        release = Release(
-            format=1,
-            publisher=args.publisher,
-            version=args.version,
-            core_version=target.version,
-            artifact=args.artifact,
-            license=args.license,
-            manifest=manifest,
-        )
-        write(args.out, encode(release.model_dump(exclude_unset=True)))
-        print(f"Metadata vydání jsou v souboru {args.out}.")
 
 
 def main() -> int:
